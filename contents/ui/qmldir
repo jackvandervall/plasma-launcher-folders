@@ -10,9 +10,8 @@ EmptyPage 1.0 EmptyPage.qml
 FavoritesDragDispatcher 1.0 FavoritesDragDispatcher.qml
 FavoritesProxy 1.0 FavoritesProxy.qml
 FolderOverlay 1.0 FolderOverlay.qml
+FolderPreview 1.0 FolderPreview.qml
 FolderStore 1.0 FolderStore.qml
-FolderStrip 1.0 FolderStrip.qml
-FolderTile 1.0 FolderTile.qml
 Footer 1.0 Footer.qml
 FullRepresentation 1.0 FullRepresentation.qml
 Header 1.0 Header.qml

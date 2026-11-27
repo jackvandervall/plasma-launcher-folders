@@ -184,41 +184,6 @@ BasePage {
             }
         }
 
-        // Right-click on empty space in Favourites -> "New Folder"
-        PlasmaExtras.Menu {
-            id: emptySpaceMenu
-            placement: PlasmaExtras.Menu.BottomPosedLeftAlignedPopup
-            PlasmaExtras.MenuItem {
-                text: i18n("New Folder")
-                icon: "folder-new"
-                onClicked: kickoff.folders.newFolderWith("")
-            }
-        }
-
-        component EmptySpaceMenuHandler: TapHandler {
-            required property Flickable view
-            acceptedButtons: Qt.RightButton
-            onTapped: (eventPoint, button) => {
-                const p = eventPoint.position
-                const header = view.headerItem
-                if (header && header.visible && header.contains(header.mapFromItem(view, p.x, p.y))) {
-                    return
-                }
-                if (view.indexAt(p.x + view.contentX, p.y + view.contentY) !== -1) {
-                    return
-                }
-                emptySpaceMenu.visualParent = view
-                emptySpaceMenu.open(p.x, p.y)
-            }
-        }
-
-        Component {
-            id: folderStripComponent
-            FolderStrip {
-                onOpenFolder: (folderId, editName) => stackView.openFolder(folderId, editName)
-            }
-        }
-
         //END Favourite folders
 
         Component {
@@ -231,11 +196,6 @@ BasePage {
                 model: FavoritesProxy {
                     sourceModel: kickoff.rootModel.favoritesModel
                 }
-                view.header: folderStripComponent
-                EmptySpaceMenuHandler {
-                    parent: favoritesListView.view
-                    view: favoritesListView.view
-                }
             }
         }
 
@@ -247,11 +207,6 @@ BasePage {
                 focus: true
                 model: FavoritesProxy {
                     sourceModel: kickoff.rootModel.favoritesModel
-                }
-                view.header: folderStripComponent
-                EmptySpaceMenuHandler {
-                    parent: favoritesGridView.view
-                    view: favoritesGridView.view
                 }
             }
         }
@@ -366,6 +321,18 @@ BasePage {
             }
         }
     }
+    // iPhone-style open folder, over the Favourites area only (sidebar stays usable)
+    FolderOverlay {
+        id: folderOverlay
+        x: root.contentAreaLoader.x
+        y: root.contentAreaLoader.y
+        width: root.contentAreaLoader.width
+        height: root.contentAreaLoader.height
+        z: 50
+        blurSource: root.contentAreaLoader
+        Component.onCompleted: kickoff.folderOverlay = folderOverlay
+    }
+
     // NormalPage doesn't get destroyed when deactivated, so the binding uses
     // StackView.status and visible. This way the bindings are reset when
     // NormalPage is Activated again.

@@ -6,16 +6,20 @@ KDE Plasma's Application Launcher, plus **iPhone-style folders in Favourites**.
 
 ## Features
 
-- **Make a folder** by dragging one favourite onto the middle of another, by dropping an app on the
-  **New Folder** tile that appears while you drag, or by right-clicking empty space → **New Folder**.
-- **Open a folder** with a click: it opens on top, with the launcher behind it blurred.
-  Rename it by clicking its name. Close it by clicking outside or pressing Esc.
-- **Add apps** by dragging them onto a folder, or right-click an app → **Add to Folder** (this works from
-  All Applications too).
+- **Folders live in the Favourites grid** among your apps, and you can drag them anywhere, just like apps.
+  A folder's icon shows the first nine apps inside it.
+- **Make a folder** by dragging one favourite onto the middle of another, or right-click an app →
+  **Add to Folder** → **New Folder**.
+- **Open a folder** with a click: it zooms out of its icon into a frosted card over the Favourites area,
+  with the apps behind it blurred. Click the name above the card to rename it. Click outside or press Esc
+  to close it.
+- **Add apps** by dragging them onto the middle of a folder, or right-click an app → **Add to Folder**
+  (this works from All Applications too).
 - **Hold an app over a folder** for a moment and the folder opens, so you can drop the app at a specific spot.
+- **Reorder** by dragging to the edge of an item: a line shows where it will land.
 - **Take an app out** by dragging it outside the open folder, or right-click → **Remove from Folder**.
-- **Rearrange folders** by dragging them.
-- **Delete a folder** with the bin icon in the open folder, or right-click it. Its apps go back to Favourites.
+- A folder disappears once its last app is taken out. You can also right-click a folder → **Delete Folder**;
+  its apps stay in Favourites.
 
 Everything else works exactly like the normal Application Launcher.
 
@@ -56,11 +60,13 @@ git pull && ./install.sh
   never touch it, and it doesn't receive KDE's launcher fixes either**. A large future Plasma release
   could break it. If that happens, `./install.sh --restore` gives you the stock launcher back.
 - Folders are stored in the widget's settings as JSON (`favoriteFolders`). Apps in a folder stay
-  normal favourites; they're just hidden from the top level.
-- The folder code lives in `contents/ui/`: `FolderStore.qml`, `FavoritesProxy.qml`, `FolderStrip.qml`,
-  `FolderTile.qml`, `FolderOverlay.qml` and `FavoritesDragDispatcher.qml`, plus small changes to
-  upstream files (`ApplicationsPage.qml`, `FullRepresentation.qml`, `AbstractKickoffItemDelegate.qml`,
-  `KickoffGridDelegate.qml`, `ActionMenu.qml`, `main.qml`, `contents/config/main.xml`).
+  normal favourites, kept next to each other in the favourites order; the folder is shown in place of
+  its first app.
+- The folder code lives in `contents/ui/`: `FolderStore.qml`, `FavoritesProxy.qml`, `FolderPreview.qml`,
+  `FolderOverlay.qml` and `FavoritesDragDispatcher.qml`, plus small changes to upstream files
+  (`ApplicationsPage.qml`, `BasePage.qml`, `FullRepresentation.qml`, `AbstractKickoffItemDelegate.qml`,
+  `KickoffGridDelegate.qml`, `KickoffListDelegate.qml`, `ActionMenu.qml`, `main.qml`,
+  `contents/config/main.xml`).
 
 ## Credits and license
 

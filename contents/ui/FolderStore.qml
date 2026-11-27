@@ -1,35 +1,26 @@
 /*
     Favourite folders: stored as JSON in Plasmoid.configuration.favoriteFolders.
-    Apps inside a folder stay normal favourites (so icons/launching keep working);
-    they are only hidden from the top level of the Favourites view.
+
+    Apps inside a folder stay normal favourites (so icons/launching keep working).
+    A folder's apps are kept next to each other in the favourites order; the folder
+    is shown in the Favourites grid in place of its first app (the "anchor"), so a
+    folder can sit anywhere among the favourites and moves like any other item.
 
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
 import QtQuick
+import org.kde.kitemmodels as KItemModels
 import org.kde.plasma.plasmoid
 
 QtObject {
     id: store
 
     property var favoritesModel: null
+    readonly property int favoriteIdRole: favoritesModel ? favoritesModel.KItemModels.KRoleNames.role("favoriteId") : -1
 
     // [{ id: string, name: string, apps: [favoriteId, ...] }]
     readonly property var list: parse(Plasmoid.configuration.favoriteFolders)
-
-    // Folder tiles register here so FavoritesDragDispatcher can hit-test them
-    property var dropTargets: []
-    function registerDropTarget(item) {
-        if (!dropTargets.includes(item)) {
-            dropTargets.push(item);
-        }
-    }
-    function unregisterDropTarget(item) {
-        const i = dropTargets.indexOf(item);
-        if (i >= 0) {
-            dropTargets.splice(i, 1);
-        }
-    }
 
     // Ask the Favourites page to open a folder (editName: focus the name field)
     signal openRequested(string folderId, bool editName)
@@ -47,8 +38,10 @@ QtObject {
         }
     }
 
+    // Empty folders can't be shown (a folder takes the place of its first app), so drop them.
     function save(folders) {
-        Plasmoid.configuration.favoriteFolders = JSON.stringify(folders);
+        Plasmoid.configuration.favoriteFolders = JSON.stringify(folders.filter(f => f.apps.length > 0));
+        normalizeLater();
     }
 
     function copy() {
@@ -72,7 +65,15 @@ QtObject {
     }
 
     function create(name, appIds) {
-        const ids = appIds ?? [];
+        const ids = (appIds ?? []).filter(a => !!a);
+        if (ids.length === 0) {
+            return "";
+        }
+        for (const appId of ids) {
+            if (favoritesModel && !favoritesModel.isFavorite(appId)) {
+                favoritesModel.addFavorite(appId);
+            }
+        }
         const folders = copy();
         for (const f of folders) {
             f.apps = f.apps.filter(a => !ids.includes(a));
@@ -96,22 +97,7 @@ QtObject {
         }
     }
 
-    // Change folder order (drag a folder tile)
-    function moveFolder(from, to) {
-        const folders = copy();
-        if (from < 0 || from >= folders.length) {
-            return;
-        }
-        to = Math.max(0, Math.min(folders.length - 1, to));
-        if (from === to) {
-            return;
-        }
-        const [f] = folders.splice(from, 1);
-        folders.splice(to, 0, f);
-        save(folders);
-    }
-
-    // Deleting a folder puts its apps back at the top level of Favourites.
+    // Deleting a folder puts its apps back in Favourites, at the folder's place.
     function remove(folderId) {
         save(copy().filter(f => f.id !== folderId));
     }
@@ -132,7 +118,7 @@ QtObject {
         save(folders);
     }
 
-    // Takes the app out of whatever folder it is in (it stays a favourite).
+    // Takes the app out of whatever folder it is in (it stays a favourite, right after the folder).
     function removeApp(appId) {
         if (folderOf(appId) === "") {
             return;
@@ -145,15 +131,73 @@ QtObject {
     }
 
     function newFolderWith(appId) {
-        if (appId && favoritesModel && !favoritesModel.isFavorite(appId)) {
-            favoritesModel.addFavorite(appId);
+        const folderId = create(i18n("New Folder"), [appId]);
+        if (folderId) {
+            openRequested(folderId, true);
         }
-        const folderId = create(i18n("New Folder"), appId ? [appId] : []);
-        openRequested(folderId, true);
         return folderId;
     }
 
-    // Context menu entries for an app (used by AbstractKickoffItemDelegate)
+    //BEGIN Keep each folder's apps next to each other in the favourites order
+    property bool _normalizing: false
+    property bool _normalizeQueued: false
+
+    function normalizeLater() {
+        if (!_normalizeQueued) {
+            _normalizeQueued = true;
+            Qt.callLater(normalize);
+        }
+    }
+
+    function idAtRow(row) {
+        return String(favoritesModel.data(favoritesModel.index(row, 0), favoriteIdRole) ?? "");
+    }
+
+    function normalize() {
+        _normalizeQueued = false;
+        if (_normalizing || !favoritesModel || favoriteIdRole < 0) {
+            return;
+        }
+        _normalizing = true;
+        try {
+            for (const f of list) {
+                // up to count passes; each pass fixes one misplaced app
+                for (let pass = 0; pass < favoritesModel.count; ++pass) {
+                    const rows = [];
+                    for (let r = 0; r < favoritesModel.count; ++r) {
+                        if (f.apps.includes(idAtRow(r))) {
+                            rows.push(r);
+                        }
+                    }
+                    if (rows.length < 2) {
+                        break;
+                    }
+                    const anchor = rows[0];
+                    const misplaced = rows.findIndex((r, k) => r !== anchor + k);
+                    if (misplaced < 0) {
+                        break;
+                    }
+                    // always moves an app *up* to just after the folder's block
+                    favoritesModel.moveRow(rows[misplaced], anchor + misplaced);
+                }
+            }
+        } finally {
+            _normalizing = false;
+        }
+    }
+
+    readonly property Connections _sourceWatcher: Connections {
+        target: store.favoritesModel
+        function onRowsMoved() { store.normalizeLater() }
+        function onRowsInserted() { store.normalizeLater() }
+        function onModelReset() { store.normalizeLater() }
+        function onCountChanged() { store.normalizeLater() }
+    }
+    Component.onCompleted: normalizeLater()
+    //END
+
+    //BEGIN Context menu entries
+    // For an app (used by AbstractKickoffItemDelegate)
     function actionsFor(appId) {
         if (!appId || !favoritesModel || !favoritesModel.enabled) {
             return [];
@@ -177,6 +221,16 @@ QtObject {
         return actions;
     }
 
+    // For a folder in the Favourites grid
+    function folderActions(folderId) {
+        return [
+            { text: i18n("Open"), icon: "folder-open", actionId: "_folder_open", actionArgument: { folderId } },
+            { text: i18n("Rename…"), icon: "edit-rename", actionId: "_folder_rename", actionArgument: { folderId } },
+            { type: "separator", actionId: "_folder_separator" },
+            { text: i18n("Delete Folder (apps stay in Favourites)"), icon: "edit-delete", actionId: "_folder_delete", actionArgument: { folderId } },
+        ];
+    }
+
     function handleAction(actionId, arg) {
         if (actionId === "_folder_move") {
             addApp(arg.folderId, arg.appId);
@@ -184,6 +238,13 @@ QtObject {
             newFolderWith(arg.appId);
         } else if (actionId === "_folder_takeout") {
             removeApp(arg.appId);
+        } else if (actionId === "_folder_open") {
+            openRequested(arg.folderId, false);
+        } else if (actionId === "_folder_rename") {
+            openRequested(arg.folderId, true);
+        } else if (actionId === "_folder_delete") {
+            remove(arg.folderId);
         }
     }
+    //END
 }
