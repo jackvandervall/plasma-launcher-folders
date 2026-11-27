@@ -222,25 +222,6 @@ EmptyPage {
         }
     }
 
-    // iPhone-style folder view, on top of everything (incl. the header)
-    FolderOverlay {
-        id: folderOverlay
-        parent: root
-        anchors.fill: parent
-        z: 100
-        blurSources: [root.header, root.contentItem]
-        Component.onCompleted: kickoff.folderOverlay = folderOverlay
-    }
-
-    Connections {
-        target: kickoff
-        function onExpandedChanged() {
-            if (!kickoff.expanded) {
-                folderOverlay.folderId = ""
-            }
-        }
-    }
-
     // Handles all drags of favourites: into folders, reorder, take out, remove.
     // Replaces upstream's "drop anywhere to remove from favourites" area.
     Loader {

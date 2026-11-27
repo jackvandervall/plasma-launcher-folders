@@ -1,15 +1,15 @@
 /*
     One drop area on top of the whole launcher that handles every drag of a
     favourite (top level or inside a folder):
-      - over a folder tile          -> put the app in that folder
+      - over the middle of a folder -> put the app in that folder
                                        (hold still for a moment -> the folder opens)
-      - over the "New Folder" tile  -> make a folder with the app
       - over the middle of an app   -> make a folder with both apps
-      - over the edge of an app     -> reorder
+      - over the edge of an item    -> reorder (folders move like apps)
       - in an open folder (dragged from inside it): inside -> reorder, outside -> take out
       - in an open folder (dragged from Favourites): inside -> drop it in at that spot,
                                        outside for a moment -> the folder closes again
-      - anywhere else               -> remove from Favourites (upstream behaviour)
+      - anywhere else               -> remove from Favourites (upstream behaviour);
+                                       folders are never removed this way
     Drags of non-favourites are ignored so the stock drop areas handle them.
 
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -18,6 +18,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import org.kde.kirigami as Kirigami
 
 DropArea {
     id: root
@@ -27,13 +28,17 @@ DropArea {
     readonly property bool isFavoriteDrag: !!draggedItem && sourceView?.model?.isFavoritesProxy === true
     readonly property bool isFolderDrag: isFavoriteDrag && (sourceView?.model?.folderId ?? "") !== ""
     readonly property string appId: draggedItem?.model?.favoriteId ?? ""
+    readonly property bool isFolderItemDrag: draggedItem?.isFolder === true
     readonly property Item overlay: kickoff.folderOverlay
 
-    // Undo list for reorders (like KickoffDropArea), so dropping outside reverts them
-    property var dragMoves: []
-    property Item hoverTarget: null     // folder tile under the pointer
-    property Item combineTarget: null   // app delegate under the pointer (make a folder)
-    property Item springTarget: null    // folder tile we are waiting on to open
+    // Reorder target, applied on drop. Nothing moves while dragging: moving rows
+    // through the filtered favourites model rebuilds the grid items, which would
+    // destroy the item being dragged and end the drag.
+    property int moveFrom: -1
+    property int moveTo: -1
+    property rect markerRect: Qt.rect(0, 0, 0, 0)
+    property Item combineTarget: null   // app/folder delegate whose middle is under the pointer
+    property Item springTarget: null    // folder we are waiting on to open
     property string mode: ""   // "folder", "combine", "reorder", "inside", "intofolder", "takeout", "remove", "none"
 
     // Hold an app over a folder -> it opens (spring-loaded folders)
@@ -41,11 +46,10 @@ DropArea {
         id: springTimer
         interval: 650
         onTriggered: {
-            if (root.springTarget && root.springTarget === root.hoverTarget && root.overlay) {
+            if (root.springTarget && root.springTarget === root.combineTarget && root.overlay) {
                 const folderId = root.springTarget.folderId
                 root.springTarget = null
-                root.setHover(null)
-                root.revertMoves()
+                root.setCombine(null)
                 root.overlay.open(folderId, false)
             }
         }
@@ -59,31 +63,6 @@ DropArea {
             if (root.overlay?.isOpen && root.mode === "none") {
                 root.overlay.close()
             }
-        }
-    }
-
-    function folderTargetAt(x: real, y: real): Item {
-        for (const t of kickoff.folders.dropTargets) {
-            if (!t || !t.visible || t.width <= 0) {
-                continue
-            }
-            if (t.contains(t.mapFromItem(root, x, y))) {
-                return t
-            }
-        }
-        return null
-    }
-
-    function setHover(t: Item): void {
-        if (hoverTarget === t) {
-            return
-        }
-        if (hoverTarget) {
-            hoverTarget.dropHover = false
-        }
-        hoverTarget = t
-        if (t) {
-            t.dropHover = true
         }
     }
 
@@ -107,7 +86,7 @@ DropArea {
     // App delegate whose middle (icon area) is under the pointer, or null
     function combineCandidateAt(x: real, y: real): Item {
         const view = sourceView
-        if (!view || isFolderDrag) {
+        if (!view || isFolderDrag || isFolderItemDrag) {
             return null
         }
         const pos = view.contentItem.mapFromItem(root, x, y)
@@ -125,32 +104,57 @@ DropArea {
         return inMiddle ? d : null
     }
 
-    function tryReorder(x: real, y: real): void {
+    // Work out where the dragged item would land; show a line there.
+    function planReorder(x: real, y: real): void {
+        moveFrom = -1
+        moveTo = -1
         const view = sourceView
-        if (!view || view.move?.running || view.moveDisplaced?.running) {
+        if (!view || view.count < 2) {
             return
         }
+        const from = draggedItem.index
         const pos = view.contentItem.mapFromItem(root, x, y)
-        const targetIndex = view.indexAt(pos.x, pos.y)
-        const sourceIndex = draggedItem.index
-        if (targetIndex >= 0 && sourceIndex >= 0 && targetIndex !== sourceIndex) {
-            dragMoves.push([sourceIndex, targetIndex])
-            view.model.moveRow(sourceIndex, targetIndex)
-            view.currentIndex = draggedItem.index
+        let target = view.indexAt(pos.x, pos.y)
+        let after = false
+        if (target < 0) {
+            // empty space after the last item -> move to the end
+            const last = view.itemAtIndex(view.count - 1)
+            if (!last || pos.y < last.y) {
+                return
+            }
+            target = view.count - 1
+            after = true
+        } else {
+            const cell = view.itemAtIndex(target)
+            after = cell ? pos.x > cell.x + cell.width / 2 : false
+        }
+        const to = after ? (target >= from ? target : target + 1)
+                         : (target > from ? target - 1 : target)
+        if (to === from || to < 0) {
+            return
+        }
+        moveFrom = from
+        moveTo = to
+        const cell = view.itemAtIndex(target)
+        if (cell) {
+            const p = cell.mapToItem(root, after ? cell.width : 0, 0)
+            markerRect = Qt.rect(p.x - 1.5, p.y + cell.height * 0.1, 3, cell.height * 0.8)
         }
     }
 
-    function revertMoves(): void {
-        const view = sourceView
-        while (dragMoves.length > 0) {
-            const [start, end] = dragMoves.pop()
-            view?.model?.moveRow(end, start)
-        }
+    Rectangle {
+        z: 10
+        visible: root.moveFrom >= 0 && (root.mode === "reorder" || root.mode === "inside")
+        x: root.markerRect.x
+        y: root.markerRect.y
+        width: root.markerRect.width
+        height: root.markerRect.height
+        radius: width / 2
+        color: Kirigami.Theme.highlightColor
     }
 
     function update(x: real, y: real): void {
         let newMode = "remove"
-        let target = null
         let combine = null
 
         if (overlay && overlay.isOpen) {
@@ -160,27 +164,24 @@ DropArea {
             } else {
                 newMode = inPanel ? "intofolder" : "none"
             }
-        } else {
-            target = folderTargetAt(x, y)
-            if (target && (target.folderId === "" || kickoff.folders.folderOf(appId) !== target.folderId)) {
-                newMode = "folder"
-            } else if (target) {
-                newMode = "none"
-                target = null
-            } else if (inside(sourceView, x, y)) {
-                combine = combineCandidateAt(x, y)
+        } else if (inside(sourceView, x, y)) {
+            combine = combineCandidateAt(x, y)
+            if (combine && combine.isFolder) {
+                newMode = kickoff.folders.folderOf(appId) === combine.folderId ? "none" : "folder"
+            } else {
                 newMode = combine ? "combine" : "reorder"
             }
+        } else if (isFolderItemDrag) {
+            newMode = "none"   // never remove a folder by dragging it away
         }
 
-        setHover(target)
-        setCombine(combine)
+        setCombine(newMode === "folder" || newMode === "combine" ? combine : null)
         mode = newMode
 
-        // spring-loaded folder: start waiting when we arrive on a (real) folder
-        if (target && target.folderId !== "") {
-            if (springTarget !== target) {
-                springTarget = target
+        // spring-loaded folder: start waiting when we arrive on a folder
+        if (newMode === "folder") {
+            if (springTarget !== combine) {
+                springTarget = combine
                 springTimer.restart()
             }
         } else {
@@ -201,17 +202,21 @@ DropArea {
         }
         draggedItem.removalPlaceholderActive = (newMode === "remove")
         if (newMode === "reorder" || newMode === "inside") {
-            tryReorder(x, y)
+            planReorder(x, y)
+        } else {
+            moveFrom = -1
+            moveTo = -1
         }
     }
 
     function reset(): void {
-        setHover(null)
         setCombine(null)
         springTarget = null
         springTimer.stop()
         closeTimer.stop()
         mode = ""
+        moveFrom = -1
+        moveTo = -1
         if (overlay) {
             overlay.takeoutHint = false
         }
@@ -242,7 +247,6 @@ DropArea {
             drag.accepted = false
             return
         }
-        dragMoves = []
         drag.accept(Qt.MoveAction)
         update(drag.x, drag.y)
     }
@@ -255,29 +259,33 @@ DropArea {
         update(drag.x, drag.y)
     }
 
-    onExited: {
-        if (isFavoriteDrag) {
-            revertMoves()
-        }
-        reset()
-    }
+    onExited: reset()
 
     onDropped: drop => {
         if (!isFavoriteDrag) {
             drop.accepted = false
             return
         }
-        update(drop.x, drop.y)
+        finishDrop(drop.x, drop.y)
+        drop.accept(Qt.MoveAction)
+    }
+
+    // Applies the drop at (x, y)
+    function finishDrop(x: real, y: real): void {
+        update(x, y)
         const id = appId
-        const target = hoverTarget
         const combine = combineTarget
         const currentMode = mode
+        const from = moveFrom, to = moveTo, view = sourceView
         reset()
 
-        if (currentMode === "folder" && target) {
-            revertMoves()
-            const folderId = target.folderId
-            Qt.callLater(() => folderId === "" ? kickoff.folders.newFolderWith(id) : kickoff.folders.addApp(folderId, id))
+        if ((currentMode === "reorder" || currentMode === "inside") && from >= 0 && to >= 0) {
+            Qt.callLater(() => view.model.moveRow(from, to))
+        }
+
+        if (currentMode === "folder" && combine) {
+            const folderId = combine.folderId
+            Qt.callLater(() => kickoff.folders.addApp(folderId, id))
         } else if (currentMode === "combine" && combine) {
             const otherId = String(combine.model.favoriteId)
             Qt.callLater(() => {
@@ -285,10 +293,9 @@ DropArea {
                 kickoff.folders.openRequested(folderId, true)
             })
         } else if (currentMode === "intofolder") {
-            revertMoves()
             const folderId = overlay.folderId
             const view = overlay.folderView.view
-            const pos = view.contentItem.mapFromItem(root, drop.x, drop.y)
+            const pos = view.contentItem.mapFromItem(root, x, y)
             const targetIndex = view.indexAt(pos.x, pos.y)
             Qt.callLater(() => {
                 kickoff.folders.addApp(folderId, id)
@@ -297,15 +304,10 @@ DropArea {
         } else if (currentMode === "takeout") {
             Qt.callLater(() => kickoff.folders.removeApp(id))
         } else if (currentMode === "remove") {
-            revertMoves()
             Qt.callLater(() => {
                 kickoff.folders.removeApp(id)
                 kickoff.rootModel.favoritesModel.removeFavorite(id)
             })
-        } else if (currentMode === "none") {
-            revertMoves()
         }
-        dragMoves = []
-        drop.accept(Qt.MoveAction)
     }
 }

@@ -44,9 +44,19 @@ AbstractKickoffItemDelegate {
 
             animated: false
             selected: root.iconAndLabelsShouldlookSelected
-            source: root.removalPlaceholderActive ? "list-remove" : (root.decoration || root.icon.name || root.icon.source)
+            source: root.isFolder ? "" : (root.removalPlaceholderActive ? "list-remove" : (root.decoration || root.icon.name || root.icon.source))
             scale: root.combineHover ? 1.12 : 1
             Behavior on scale { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic } }
+
+            // Favourite folder: preview of the apps inside instead of an app icon
+            Loader {
+                anchors.fill: parent
+                active: root.isFolder
+                sourceComponent: FolderPreview {
+                    folderId: root.folderId
+                    dropHover: root.combineHover
+                }
+            }
 
             // "Drop to make a folder" highlight behind the icon
             Rectangle {
@@ -58,7 +68,7 @@ AbstractKickoffItemDelegate {
                 color: Qt.alpha(Kirigami.Theme.highlightColor, 0.4)
                 border.width: 1
                 border.color: Kirigami.Theme.highlightColor
-                visible: root.combineHover
+                visible: root.combineHover && !root.isFolder
             }
 
             Loader {
@@ -68,7 +78,7 @@ AbstractKickoffItemDelegate {
                     top: parent.top
                 }
                 visible: active
-                active: (root.model?.isNewlyInstalled ?? false) && !root.removalPlaceholderActive
+                active: (root.model?.isNewlyInstalled ?? false) && !root.removalPlaceholderActive && !root.isFolder
 
                 sourceComponent: Kirigami.Badge {
                     text: i18nc("@label Newly-installed app, badge, keep short", "New!")

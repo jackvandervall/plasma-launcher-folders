@@ -43,6 +43,12 @@ T.ItemDelegate {
     property bool isCategoryListItem: false
     property bool removalPlaceholderActive: false
     property bool combineHover: false // another app is held over this one (drop = make a folder)
+
+    // Favourite folders: in the top level of Favourites, a folder's first app is drawn as the folder
+    readonly property string folderId: (view?.model?.isFavoritesProxy === true && view.model.folderId === "" && model)
+        ? kickoff.folders.folderOf(String(model.favoriteId ?? "")) : ""
+    readonly property bool isFolder: folderId !== ""
+    readonly property string folderName: isFolder ? (kickoff.folders.find(folderId)?.name ?? "") : ""
     readonly property bool hasActionList: model && (model.favoriteId !== null || ("hasActionList" in model && model.hasActionList === true))
     property bool isSearchResult: false
 
@@ -66,6 +72,17 @@ T.ItemDelegate {
     down: mouseArea.pressed || dragHandler.active
 
     function openActionMenu(x = undefined, y = undefined) {
+        if (isFolder) {
+            ActionMenu.plasmoid = kickoff;
+            ActionMenu.menu.visualParent = root;
+            ActionMenu.actionList = kickoff.folders.folderActions(folderId);
+            if (x !== undefined && y !== undefined) {
+                ActionMenu.menu.open(x, y);
+            } else {
+                ActionMenu.menu.openRelative();
+            }
+            return;
+        }
         if (!hasActionList) { return; }
 
         let actions = Array.from(model.actionList);
@@ -130,7 +147,7 @@ T.ItemDelegate {
     enabled: !isSeparator && !model.disabled
     hoverEnabled: false
 
-    text: model.compactNameWrapped ?? model.compactName ?? model.displayWrapped ?? model.display
+    text: isFolder ? folderName : (model.compactNameWrapped ?? model.compactName ?? model.displayWrapped ?? model.display)
     Accessible.role: Accessible.ListItem
     Accessible.description: root.description !== root.text ? root.description : ""
     Accessible.onPressAction: {
@@ -173,9 +190,9 @@ T.ItemDelegate {
             }
             kickoff.dragSource.sourceItem = root;
             kickoff.dragSource.Drag.imageSource = result.url;
-            kickoff.dragSource.Drag.mimeData = {
-                "text/uri-list" : [root.url]
-            };
+            kickoff.dragSource.Drag.mimeData = root.isFolder
+                ? { "text/plain": root.folderName }
+                : { "text/uri-list" : [root.url] };
             kickoff.dragSource.Drag.active = handler.active;
         });
     }
@@ -262,6 +279,9 @@ T.ItemDelegate {
     }
 
     PC3.ToolTip.text: {
+        if (root.isFolder) {
+            return root.labelTruncated ? root.folderName : ""
+        }
         if (root.labelTruncated) {
             return model?.display ?? ""
         } else if (root.descriptionTruncated || (!root.descriptionVisible && (root.isSearchResult

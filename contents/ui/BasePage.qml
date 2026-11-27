@@ -33,6 +33,7 @@ FocusScope {
     property alias sideBarItem: sideBarLoader.item
     property alias contentAreaComponent: contentAreaLoader.sourceComponent
     property alias contentAreaItem: contentAreaLoader.item
+    readonly property alias contentAreaLoader: contentAreaLoader
 
     property alias implicitSideBarWidth: sideBarLoader.implicitWidth
     property alias implicitSideBarHeight: sideBarLoader.implicitHeight

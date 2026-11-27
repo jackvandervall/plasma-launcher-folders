@@ -53,7 +53,7 @@ AbstractKickoffItemDelegate {
 
             animated: false
             selected: root.iconAndLabelsShouldlookSelected
-            source: root.removalPlaceholderActive ? "list-remove" : (root.decoration || root.icon.name || root.icon.source)
+            source: root.isFolder ? "folder" : (root.removalPlaceholderActive ? "list-remove" : (root.decoration || root.icon.name || root.icon.source))
         }
 
         Item {
