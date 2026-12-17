@@ -14,7 +14,7 @@
       - onto a folder (or into an open one) -> all go into it
       - onto another app                    -> a new folder with that app and all of them
       - out of an open folder               -> all are taken out of it
-      - anywhere else                       -> a menu: new folder, take out, remove, or cancel
+      - anywhere else                       -> the same menu as a right-click on the selection
     Drags of non-favourites are ignored so the stock drop areas handle them.
 
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -37,7 +37,7 @@ DropArea {
     readonly property Item overlay: kickoff.folderOverlay
 
     // Several selected apps dragged together, in Favourites order
-    readonly property bool isGroupDrag: isFavoriteDrag && draggedItem?.selected === true && kickoff.selectedApps.length > 1
+    readonly property bool isGroupDrag: isFavoriteDrag && draggedItem?.selected === true && kickoff.selectionCount > 1
     readonly property var groupIds: {
         if (!isGroupDrag) {
             return []
@@ -47,7 +47,7 @@ DropArea {
         for (let row = 0; row < favorites.count; ++row) {
             order.push(String(favorites.data(favorites.index(row, 0), sourceView.model.favoriteIdRole)))
         }
-        return kickoff.selectedApps.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b))
+        return kickoff.selectionAppIds().sort((a, b) => order.indexOf(a) - order.indexOf(b))
     }
     property point pointer: Qt.point(0, 0)
 
@@ -106,7 +106,7 @@ DropArea {
     // App delegate whose middle (icon area) is under the pointer, or null
     function combineCandidateAt(x: real, y: real): Item {
         const view = sourceView
-        if (!view || isFolderDrag || isFolderItemDrag) {
+        if (!view || isFolderDrag || (isFolderItemDrag && !isGroupDrag)) {
             return null
         }
         const pos = view.contentItem.mapFromItem(root, x, y)
@@ -231,11 +231,17 @@ DropArea {
 
         // A group is not reordered, and never removed just by letting go: ask instead
         if (isGroupDrag) {
-            if (newMode === "remove" || newMode === "reorder") {
+            if (overlay && overlay.isOpen) {
+                if (newMode === "inside") {
+                    newMode = "none"
+                }
+            } else if (inside(sourceView, x, y)) {
+                combine = combineCandidateAt(x, y)
+                newMode = !combine ? "ask" : combine.isFolder ? "folder" : "combine"
+            } else {
                 newMode = "ask"
-            } else if (newMode === "inside") {
-                newMode = "none"
-            } else if (newMode === "folder" && groupIds.every(a => kickoff.folders.folderOf(a) === combine.folderId)) {
+            }
+            if (newMode === "folder" && groupIds.every(a => kickoff.folders.folderOf(a) === combine.folderId)) {
                 newMode = "none"
             }
         } else if (newMode === "folder" && kickoff.folders.folderOf(appId) === combine.folderId) {
@@ -412,7 +418,7 @@ DropArea {
             Qt.callLater(() => {
                 ActionMenu.plasmoid = kickoff
                 ActionMenu.menu.visualParent = item
-                ActionMenu.actionList = kickoff.folders.groupDropActions(ids)
+                ActionMenu.actionList = kickoff.folders.selectionActions(ids, kickoff.selectedFolders.slice(), kickoff.selectionTitle())
                 ActionMenu.menu.open(p.x, p.y)
             })
         }

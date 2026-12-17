@@ -149,24 +149,73 @@ PlasmoidItem {
 
     // Favourite folders (added for folder support)
     property Item folderOverlay: null
-    // Favourites selected with Ctrl+click (apps only, by favourite id)
+    // Favourites selected with Ctrl+click or a box: apps (by favourite id) and folders (by folder id)
     property var selectedApps: []
+    property var selectedFolders: []
+    readonly property int selectionCount: selectedApps.length + selectedFolders.length
     property bool groupDropHint: false // a group of them is dragged where letting go asks what to do
     function isSelected(appId: string): bool {
         return appId !== "" && selectedApps.includes(appId)
     }
+    function isFolderSelected(folderId: string): bool {
+        return folderId !== "" && selectedFolders.includes(folderId)
+    }
     function toggleSelected(appId: string): void {
-        if (appId === "") {
-            return
+        if (appId !== "") {
+            selectedApps = isSelected(appId) ? selectedApps.filter(a => a !== appId) : selectedApps.concat([appId])
         }
-        selectedApps = isSelected(appId) ? selectedApps.filter(a => a !== appId) : selectedApps.concat([appId])
+    }
+    function toggleSelectedFolder(folderId: string): void {
+        if (folderId !== "") {
+            selectedFolders = isFolderSelected(folderId) ? selectedFolders.filter(f => f !== folderId) : selectedFolders.concat([folderId])
+        }
+    }
+    function setSelection(apps: var, folderIds: var): void {
+        selectedApps = apps
+        selectedFolders = folderIds
     }
     function clearSelection(): void {
-        if (selectedApps.length > 0) {
-            selectedApps = []
+        if (selectionCount > 0) {
+            setSelection([], [])
         }
     }
-    onExpandedChanged: if (!expanded) { clearSelection() }
+    // The selected apps plus the apps in the selected folders
+    function selectionAppIds(): var {
+        const ids = selectedApps.slice()
+        for (const folderId of selectedFolders) {
+            for (const appId of (folders.find(folderId)?.apps ?? [])) {
+                if (!ids.includes(appId)) {
+                    ids.push(appId)
+                }
+            }
+        }
+        return ids
+    }
+    // "2 apps, 1 folder"
+    function selectionTitle(): string {
+        const parts = []
+        if (selectedApps.length > 0) {
+            parts.push(i18np("1 app", "%1 apps", selectedApps.length))
+        }
+        if (selectedFolders.length > 0) {
+            parts.push(i18np("1 folder", "%1 folders", selectedFolders.length))
+        }
+        return parts.join(", ")
+    }
+    // Delete key: removes selected apps from Favourites right away. With folders in the selection it
+    // asks first, at the given item, because that would also remove the apps inside them.
+    function deleteSelection(anchor: Item): void {
+        if (selectedFolders.length > 0) {
+            ActionMenu.plasmoid = kickoff
+            ActionMenu.menu.visualParent = anchor
+            ActionMenu.actionList = folders.selectionActions(selectionAppIds(), selectedFolders.slice(), selectionTitle())
+            ActionMenu.menu.openRelative()
+        } else if (selectedApps.length > 0) {
+            folders.unfavorite(selectedApps.slice())
+            clearSelection()
+        }
+    }
+    onExpandedChanged: if (!kickoff.expanded) { clearSelection() }
 
     readonly property FolderStore folders: FolderStore {
         favoritesModel: kickoff.rootModel.favoritesModel

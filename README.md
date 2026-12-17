@@ -25,14 +25,15 @@ search at the top, your favourites below it, and iPhone-style folders to keep th
 
 ## Shortcuts
 
-Hover over a favourite for a moment to see a reminder.
+Click **?** next to the titles (or press F1) to see these in the launcher.
 
 | Shortcut | What it does |
 |---|---|
-| **Ctrl+click** | Select apps in Favourites or a folder |
-| **Right-click** a selection | Add to a folder, take out of a folder, or remove from Favourites |
-| **Drag** a selection | Onto a folder or into an open one, out of a folder, or onto an app for a new folder; let go anywhere else to choose |
-| **Delete** | Remove the selected apps from Favourites |
+| **Ctrl+click** | Select apps and folders |
+| **Drag on empty space** | Select with a box |
+| **Drag a selection** | Onto a folder, into an open one, out of one, or onto an app for a new folder |
+| **Right-click** a selection, or let go of it elsewhere | New folder, add to folder, take out, or remove from Favourites |
+| **Delete** | Remove the selected apps from Favourites (asks first when folders are selected) |
 | **Ctrl+A** / **Esc** | Select all / clear the selection |
 | **Ctrl+scroll** | Make an open folder 3 × 3, 4 × 4 or 5 × 5 |
 

@@ -52,9 +52,19 @@ T.ItemDelegate {
     // An app in Favourites or in an open folder: can be selected with Ctrl+click
     readonly property string favoriteAppId: (view?.model?.isFavoritesProxy === true && !isFolder && model)
         ? String(model.favoriteId ?? "") : ""
-    readonly property bool selected: favoriteAppId !== "" && kickoff.isSelected(favoriteAppId)
+    readonly property bool selected: isFolder ? kickoff.isFolderSelected(folderId)
+        : favoriteAppId !== "" && kickoff.isSelected(favoriteAppId)
+    // can be selected: an app in Favourites or in an open folder, or a folder
+    readonly property bool selectable: isFolder || favoriteAppId !== ""
+    function toggleSelected(): void {
+        if (isFolder) {
+            kickoff.toggleSelectedFolder(folderId)
+        } else {
+            kickoff.toggleSelected(favoriteAppId)
+        }
+    }
     // The selected apps fade while they are dragged together
-    readonly property bool draggedAlong: selected && kickoff.selectedApps.length > 1
+    readonly property bool draggedAlong: selected && kickoff.selectionCount > 1
         && kickoff.dragSource.Drag.active && kickoff.dragSource.sourceItem?.selected === true
     opacity: draggedAlong ? 0.35 : 1
     Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
@@ -87,11 +97,11 @@ T.ItemDelegate {
     function openActionMenu(x = undefined, y = undefined) {
         // Right-click on one of the selected apps: actions for all of them.
         // Right-click elsewhere ends the selection.
-        if (kickoff.selectedApps.length > 0) {
+        if (kickoff.selectionCount > 0) {
             if (selected) {
                 ActionMenu.plasmoid = kickoff;
                 ActionMenu.menu.visualParent = root;
-                ActionMenu.actionList = kickoff.folders.selectionActions(kickoff.selectedApps.slice());
+                ActionMenu.actionList = kickoff.folders.selectionActions(kickoff.selectionAppIds(), kickoff.selectedFolders.slice(), kickoff.selectionTitle());
                 if (x !== undefined && y !== undefined) {
                     ActionMenu.menu.open(x, y);
                 } else {
@@ -214,24 +224,30 @@ T.ItemDelegate {
             return
         }
         if (event.key === Qt.Key_A && event.modifiers & Qt.ControlModifier) {
+            // every app here, and in Favourites every folder too
             const m = root.view.model
             const ids = []
+            const folderIds = []
             for (let row = 0; row < m.count; row++) {
                 const id = String(m.data(m.index(row, 0), m.favoriteIdRole) ?? "")
-                if (id && (m.folderId !== "" || kickoff.folders.folderOf(id) === "")) {
+                const folderId = m.folderId === "" ? kickoff.folders.folderOf(id) : ""
+                if (folderId !== "") {
+                    folderIds.push(folderId)
+                } else if (id) {
                     ids.push(id)
                 }
             }
-            kickoff.selectedApps = ids
+            kickoff.setSelection(ids, folderIds)
             event.accepted = true
         } else if (event.key === Qt.Key_Delete && event.modifiers === Qt.NoModifier) {
-            const ids = kickoff.selectedApps.length > 0 ? kickoff.selectedApps.slice() : (root.favoriteAppId ? [root.favoriteAppId] : [])
-            if (ids.length > 0) {
-                kickoff.folders.unfavorite(ids)
-                kickoff.clearSelection()
+            if (kickoff.selectionCount > 0) {
+                kickoff.deleteSelection(root)
+                event.accepted = true
+            } else if (root.favoriteAppId !== "") {
+                kickoff.folders.unfavorite([root.favoriteAppId])
                 event.accepted = true
             }
-        } else if (event.key === Qt.Key_Escape && kickoff.selectedApps.length > 0) {
+        } else if (event.key === Qt.Key_Escape && kickoff.selectionCount > 0) {
             kickoff.clearSelection()
             event.accepted = true
         }
@@ -239,8 +255,8 @@ T.ItemDelegate {
 
     // Don't launch a focused item that isn't visibly highlighted; show it first
     Keys.onSpacePressed: event => {
-        if (event.modifiers & Qt.ControlModifier && root.favoriteAppId !== "") {
-            kickoff.toggleSelected(root.favoriteAppId)
+        if (event.modifiers & Qt.ControlModifier && root.selectable) {
+            root.toggleSelected()
         } else if (root.view?.transientHighlight === true && !root.highlightShown) {
             root.view.keyboardHighlight = true
         } else {
@@ -348,9 +364,9 @@ T.ItemDelegate {
             if (mouse.button !== Qt.LeftButton) {
                 return
             }
-            // Ctrl+click selects an app instead of opening it
-            if (mouse.modifiers & Qt.ControlModifier && root.favoriteAppId !== "") {
-                kickoff.toggleSelected(root.favoriteAppId)
+            // Ctrl+click selects an app or folder instead of opening it
+            if (mouse.modifiers & Qt.ControlModifier && root.selectable) {
+                root.toggleSelected()
                 return
             }
             kickoff.clearSelection()
@@ -365,20 +381,23 @@ T.ItemDelegate {
 
     // Favourites: a short hint about the shortcuts, under the name if that is cut off
     readonly property string shortcutHint: {
-        if (root.favoriteAppId === "" || !kickoff.cleanLayout) {
+        if (!root.selectable || !kickoff.cleanLayout) {
             return ""
         }
-        const hint = kickoff.selectedApps.length > 0
+        const hint = kickoff.selectionCount > 0
             ? i18nc("@info:tooltip", "Ctrl+click to select · Right-click for actions")
             : i18nc("@info:tooltip", "Ctrl+click to select")
         return root.inOpenFolder ? hint + "\n" + i18nc("@info:tooltip", "Ctrl+scroll to change the size") : hint
     }
 
     PC3.ToolTip.text: {
-        if (root.isFolder) {
+        if (root.isFolder && root.shortcutHint === "") {
             return root.labelTruncated ? root.folderName : ""
         }
         if (root.shortcutHint !== "") {
+            if (root.isFolder) {
+                return root.labelTruncated ? root.folderName + "\n" + root.shortcutHint : root.shortcutHint
+            }
             return root.labelTruncated ? (model?.display ?? "") + "\n" + root.shortcutHint : root.shortcutHint
         }
         if (root.labelTruncated) {

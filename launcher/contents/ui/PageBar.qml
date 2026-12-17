@@ -14,6 +14,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.components as PC3
 
 FocusScope {
     id: root
@@ -115,6 +116,22 @@ FocusScope {
             Item {
                 Layout.fillWidth: true
             }
+
+            // The shortcuts, in a small card
+            PC3.ToolButton {
+                id: helpButton
+                Layout.rightMargin: -Kirigami.Units.smallSpacing
+                icon.name: "help-contextual-symbolic"
+                display: PC3.AbstractButton.IconOnly
+                text: i18nc("@action:button", "Shortcuts")
+                focusPolicy: Qt.TabFocus
+                checked: help.visible
+                opacity: hovered || help.visible || visualFocus ? 1 : 0.6
+                onClicked: help.visible ? help.close() : help.open()
+                PC3.ToolTip.text: text + " (F1)"
+                PC3.ToolTip.visible: hovered && !help.visible
+                PC3.ToolTip.delay: 500
+            }
         }
 
         Flow {
@@ -136,6 +153,64 @@ FocusScope {
                     text: model.display ?? ""
                     // click the selected category again to go back to every app
                     onClicked: root.show(checked ? 1 : index)
+                }
+            }
+        }
+    }
+
+    Shortcut {
+        sequence: "F1"
+        onActivated: help.visible ? help.close() : help.open()
+    }
+
+    T.Popup {
+        id: help
+        parent: helpButton
+        x: helpButton.width - width
+        y: helpButton.height + Kirigami.Units.smallSpacing
+        // a plain template popup takes no size from its content by itself
+        implicitWidth: implicitContentWidth + leftPadding + rightPadding
+        implicitHeight: implicitContentHeight + topPadding + bottomPadding
+        width: Math.min(implicitWidth, root.width)
+        padding: Kirigami.Units.largeSpacing * 1.5
+        modal: false
+        focus: true
+        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
+
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Kirigami.Units.shortDuration } }
+        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Kirigami.Units.shortDuration } }
+
+        background: Rectangle {
+            radius: Kirigami.Units.cornerRadius * 3
+            color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.97)
+            border.width: 1
+            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
+        }
+
+        contentItem: GridLayout {
+            columns: 2
+            columnSpacing: Kirigami.Units.gridUnit
+            rowSpacing: Kirigami.Units.smallSpacing * 1.5
+
+            Repeater {
+                model: [].concat(
+                    [i18nc("@info shortcut", "Type"), i18nc("@info", "Search")],
+                    [i18nc("@info shortcut", "Ctrl+click"), i18nc("@info", "Select apps and folders")],
+                    [i18nc("@info shortcut", "Drag on empty space"), i18nc("@info", "Select with a box")],
+                    [i18nc("@info shortcut", "Drag a selection"), i18nc("@info", "Into a folder, or let go to choose")],
+                    [i18nc("@info shortcut", "Right-click a selection"), i18nc("@info", "More actions")],
+                    [i18nc("@info shortcut", "Delete"), i18nc("@info", "Remove from Favourites")],
+                    [i18nc("@info shortcut", "Ctrl+A"), i18nc("@info", "Select all")],
+                    [i18nc("@info shortcut", "Ctrl+scroll"), i18nc("@info", "Folder size, in an open folder")],
+                    [i18nc("@info shortcut", "Esc"), i18nc("@info", "Clear, go back, close")])
+                // shortcut and meaning, side by side
+                delegate: PC3.Label {
+                    required property var modelData
+                    required property int index
+                    text: modelData
+                    textFormat: Text.PlainText
+                    font.weight: index % 2 === 0 ? Font.DemiBold : Font.Normal
+                    opacity: index % 2 === 0 ? 1 : 0.75
                 }
             }
         }

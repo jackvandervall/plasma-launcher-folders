@@ -160,6 +160,83 @@ EmptyPage {
         move: normalTransition
         moveDisplaced: normalTransition
 
+        // Favourites and open folders: drag across empty space to select apps and folders
+        // in a box (Ctrl adds to the selection); a click on empty space clears it.
+        // Lives in the content, under the items, so it only gets presses that miss them.
+        MouseArea {
+            id: selectionBox
+            parent: view.contentItem
+            enabled: view.model?.isFavoritesProxy === true && view.count > 0
+            z: -1
+            x: -view.leftMargin
+            y: -view.topMargin
+            width: view.width
+            height: Math.max(view.contentHeight + view.topMargin + view.bottomMargin, view.height)
+            acceptedButtons: Qt.LeftButton
+            preventStealing: true
+
+            property point start
+            property bool dragging: false
+            property var baseApps: []
+            property var baseFolders: []
+            readonly property rect box: Qt.rect(Math.min(start.x, mouseX), Math.min(start.y, mouseY),
+                                                Math.abs(mouseX - start.x), Math.abs(mouseY - start.y))
+
+            onPressed: mouse => {
+                start = Qt.point(mouse.x, mouse.y)
+                dragging = false
+                const add = mouse.modifiers & Qt.ControlModifier
+                baseApps = add ? kickoff.selectedApps.slice() : []
+                baseFolders = add ? kickoff.selectedFolders.slice() : []
+                view.forceActiveFocus(Qt.MouseFocusReason)
+            }
+            onPositionChanged: mouse => {
+                if (!dragging && Math.hypot(mouse.x - start.x, mouse.y - start.y) < Application.styleHints.startDragDistance) {
+                    return
+                }
+                dragging = true
+                const apps = baseApps.slice()
+                const folderIds = baseFolders.slice()
+                for (let i = 0; i < view.count; i++) {
+                    const d = view.itemAtIndex(i)
+                    if (!d || !d.selectable) {
+                        continue
+                    }
+                    // in this area's coordinates
+                    const hit = d.x + x < box.x + box.width && d.x + d.width + x > box.x
+                             && d.y + y < box.y + box.height && d.y + d.height + y > box.y
+                    if (!hit) {
+                        continue
+                    }
+                    if (d.isFolder && !folderIds.includes(d.folderId)) {
+                        folderIds.push(d.folderId)
+                    } else if (!d.isFolder && !apps.includes(d.favoriteAppId)) {
+                        apps.push(d.favoriteAppId)
+                    }
+                }
+                kickoff.setSelection(apps, folderIds)
+            }
+            onReleased: mouse => {
+                if (!dragging && !(mouse.modifiers & Qt.ControlModifier)) {
+                    kickoff.clearSelection()
+                }
+                dragging = false
+            }
+            onCanceled: dragging = false
+
+            Rectangle {
+                visible: selectionBox.dragging
+                x: selectionBox.box.x
+                y: selectionBox.box.y
+                width: selectionBox.box.width
+                height: selectionBox.box.height
+                radius: Kirigami.Units.cornerRadius
+                color: Qt.alpha(Kirigami.Theme.highlightColor, 0.15)
+                border.width: 1
+                border.color: Qt.alpha(Kirigami.Theme.highlightColor, 0.7)
+            }
+        }
+
         Transition {
             id: normalTransition
             NumberAnimation {

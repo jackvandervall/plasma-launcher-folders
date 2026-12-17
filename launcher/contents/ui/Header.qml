@@ -269,15 +269,14 @@ PlasmaExtras.PlasmoidHeading {
                     // Clean layout: Esc clears the search, then goes back to Favourites, then closes
                     // With apps selected (Ctrl+click): Delete removes them from Favourites
                     Keys.onDeletePressed: event => {
-                        if (searchField.text.length === 0 && kickoff.selectedApps.length > 0) {
-                            kickoff.folders.unfavorite(kickoff.selectedApps.slice())
-                            kickoff.clearSelection()
+                        if (searchField.text.length === 0 && kickoff.selectionCount > 0) {
+                            kickoff.deleteSelection(searchField)
                         } else {
                             event.accepted = false
                         }
                     }
                     Keys.onEscapePressed: event => {
-                        if (kickoff.selectedApps.length > 0) {
+                        if (kickoff.selectionCount > 0) {
                             kickoff.clearSelection()
                         } else if (!root.clean) {
                             event.accepted = false
@@ -290,7 +289,7 @@ PlasmaExtras.PlasmoidHeading {
                         }
                     }
                     // (an empty text field would eat Delete, so look at keys first while apps are selected)
-                    Keys.priority: kickoff.selectedApps.length > 0 && searchField.text.length === 0 ? Keys.BeforeItem : Keys.AfterItem
+                    Keys.priority: kickoff.selectionCount > 0 && searchField.text.length === 0 ? Keys.BeforeItem : Keys.AfterItem
                     Keys.forwardTo: {
                         if (kickoff.contentArea === null) {
                             return []

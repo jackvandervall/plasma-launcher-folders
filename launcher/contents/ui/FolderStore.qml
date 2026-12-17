@@ -281,46 +281,34 @@ QtObject {
         ];
     }
 
-    // For the apps selected with Ctrl+click
-    function selectionActions(appIds) {
-        const n = appIds.length;
-        const sub = [];
-        for (const f of list) {
-            sub.push({ text: f.name, icon: "folder", actionId: "_folder_move_many", actionArgument: { folderId: f.id, appIds } });
-        }
-        if (sub.length > 0) {
-            sub.push({ type: "separator", actionId: "_folder_separator" });
-        }
-        sub.push({ text: i18n("New Folder"), icon: "folder-new", actionId: "_folder_new_many", actionArgument: { appIds } });
-
+    // For a selection: appIds includes the apps in the selected folders (folderIds).
+    // The same menu for a right-click on the selection and for letting go of it after a drag.
+    function selectionActions(appIds, folderIds, title) {
+        folderIds = folderIds ?? [];
         const actions = [
-            { type: "title", text: i18np("1 app selected", "%1 apps selected", n) },
-            { text: i18n("Add to Folder"), icon: "folder", subActions: sub },
+            { type: "title", text: title ?? i18np("1 app", "%1 apps", appIds.length) },
+            { text: i18n("New Folder"), icon: "folder-new", actionId: "_folder_new_many", actionArgument: { appIds } },
         ];
+        const sub = list.filter(f => !folderIds.includes(f.id))
+            .map(f => ({ text: f.name, icon: "folder", actionId: "_folder_move_many", actionArgument: { folderId: f.id, appIds } }));
+        if (sub.length > 0) {
+            actions.push({ text: i18n("Add to Folder"), icon: "folder", subActions: sub });
+        }
         if (appIds.some(a => folderOf(a) !== "")) {
             actions.push({ text: i18n("Take out of Folder"), icon: "folder-open", actionId: "_folder_takeout_many", actionArgument: { appIds } });
         }
         actions.push(
-            { text: i18n("Remove from Favourites"), icon: "bookmark-remove", actionId: "_folder_unfavorite_many", actionArgument: { appIds } },
+            { type: "separator", actionId: "_folder_separator" },
+            { text: folderIds.length > 0 ? i18n("Remove from Favourites, Folders' Apps Too") : i18n("Remove from Favourites"),
+              icon: "bookmark-remove", actionId: "_folder_unfavorite_many", actionArgument: { appIds } },
+        );
+        if (folderIds.length > 0) {
+            actions.push({ text: i18np("Delete Folder, Keep Its Apps", "Delete Folders, Keep Their Apps", folderIds.length),
+                           icon: "edit-delete", actionId: "_folder_delete_many", actionArgument: { folderIds } });
+        }
+        actions.push(
             { type: "separator", actionId: "_folder_separator" },
             { text: i18n("Clear Selection"), icon: "edit-select-none", actionId: "_folder_select_none" },
-        );
-        return actions;
-    }
-
-    // After letting go of several dragged apps outside a folder
-    function groupDropActions(appIds) {
-        const actions = [
-            { type: "title", text: i18np("1 app", "%1 apps", appIds.length) },
-            { text: i18n("New Folder with These Apps"), icon: "folder-new", actionId: "_folder_new_many", actionArgument: { appIds } },
-        ];
-        if (appIds.some(a => folderOf(a) !== "")) {
-            actions.push({ text: i18n("Take out of Folder"), icon: "folder-open", actionId: "_folder_takeout_many", actionArgument: { appIds } });
-        }
-        actions.push(
-            { text: i18n("Remove from Favourites"), icon: "bookmark-remove", actionId: "_folder_unfavorite_many", actionArgument: { appIds } },
-            { type: "separator", actionId: "_folder_separator" },
-            { text: i18n("Cancel"), icon: "dialog-cancel", actionId: "_folder_cancel" },
         );
         return actions;
     }
@@ -351,6 +339,8 @@ QtObject {
             removeApps(arg.appIds);
         } else if (actionId === "_folder_unfavorite_many") {
             unfavorite(arg.appIds);
+        } else if (actionId === "_folder_delete_many") {
+            save(copy().filter(f => !arg.folderIds.includes(f.id)));
         }
         if (actionId.endsWith("_many") || actionId === "_folder_select_none") {
             kickoff.clearSelection();
