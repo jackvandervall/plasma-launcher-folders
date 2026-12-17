@@ -149,6 +149,24 @@ PlasmoidItem {
 
     // Favourite folders (added for folder support)
     property Item folderOverlay: null
+    // Favourites selected with Ctrl+click (apps only, by favourite id)
+    property var selectedApps: []
+    function isSelected(appId: string): bool {
+        return appId !== "" && selectedApps.includes(appId)
+    }
+    function toggleSelected(appId: string): void {
+        if (appId === "") {
+            return
+        }
+        selectedApps = isSelected(appId) ? selectedApps.filter(a => a !== appId) : selectedApps.concat([appId])
+    }
+    function clearSelection(): void {
+        if (selectedApps.length > 0) {
+            selectedApps = []
+        }
+    }
+    onExpandedChanged: if (!expanded) { clearSelection() }
+
     readonly property FolderStore folders: FolderStore {
         favoritesModel: kickoff.rootModel.favoritesModel
     }

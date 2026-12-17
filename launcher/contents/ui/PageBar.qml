@@ -1,7 +1,7 @@
 /*
     Bar above the apps in the clean layout. Takes the place of the sidebar:
-      - Favourites: the title, and a button to all applications
-      - all applications: a button back, and the categories in a row below
+      - two titles of the same size, Favourites and All, that switch between the two
+      - under All, the categories; click the selected one again to see every app
 
     The (hidden) sidebar still decides which page is shown, through its currentIndex.
 
@@ -12,6 +12,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import org.kde.kirigami as Kirigami
 
 FocusScope {
@@ -22,12 +23,12 @@ FocusScope {
     readonly property bool onFavorites: currentRow <= 0
 
     implicitHeight: layout.implicitHeight
+    implicitWidth: titleRow.implicitWidth
     // without the categories, so that showing them does not resize the launcher
     readonly property real baseHeight: titleRow.implicitHeight
-    implicitWidth: titleRow.implicitWidth
 
     // The categories are gone now, so don't leave the keyboard focus on one
-    onOnFavoritesChanged: if (onFavorites) { toggleButton.focus = true }
+    onOnFavoritesChanged: if (onFavorites) { favoritesTab.focus = true }
 
     function show(row: int): void {
         if (sideBar) {
@@ -35,7 +36,7 @@ FocusScope {
         }
     }
 
-    // The names come from Plasma's own model, so they are translated
+    // The category names come from Plasma's own model, so they are translated
     function rowName(row: int): string {
         const model = kickoff.rootModel
         return model.count > row ? (model.data(model.index(row, 0), Qt.DisplayRole) ?? "") : ""
@@ -57,6 +58,36 @@ FocusScope {
         }
     }
 
+    // A title that is also a tab: full strength when selected, quieter when not
+    component PageTab : T.AbstractButton {
+        id: tab
+        implicitWidth: label.implicitWidth + leftPadding + rightPadding
+        implicitHeight: label.implicitHeight + topPadding + bottomPadding
+        horizontalPadding: Kirigami.Units.smallSpacing
+        verticalPadding: Kirigami.Units.smallSpacing / 2
+        hoverEnabled: true
+        focusPolicy: Qt.TabFocus  // a click leaves the keyboard focus in the search field
+        Accessible.role: Accessible.PageTab
+        Keys.onReturnPressed: click()
+        Keys.onEnterPressed: click()
+
+        contentItem: Kirigami.Heading {
+            id: label
+            level: 4
+            font.weight: Font.DemiBold
+            text: tab.text
+            textFormat: Text.PlainText
+            opacity: tab.checked ? 1 : tab.hovered ? 0.8 : 0.5
+            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+        }
+        background: Rectangle {
+            radius: Kirigami.Units.cornerRadius
+            color: "transparent"
+            border.width: tab.visualFocus ? 1 : 0
+            border.color: Kirigami.Theme.highlightColor
+        }
+    }
+
     ColumnLayout {
         id: layout
         width: parent.width
@@ -65,24 +96,24 @@ FocusScope {
         RowLayout {
             id: titleRow
             Layout.fillWidth: true
+            // the text, not the padding around it, lines up with the icons
+            Layout.leftMargin: -Kirigami.Units.smallSpacing
+            spacing: Kirigami.Units.largeSpacing
 
-            Kirigami.Heading {
-                Layout.fillWidth: true
-                level: 4
-                font.weight: Font.DemiBold
-                text: root.rowName(root.onFavorites ? 0 : 1)
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-            }
-
-            // one button in one place: there, and back again
-            PillButton {
-                id: toggleButton
+            PageTab {
+                id: favoritesTab
                 focus: true
-                text: root.onFavorites ? root.rowName(1) : i18nc("@action:button back to favourites", "Back")
-                trailingIcon: root.onFavorites ? (mirrored ? "go-previous-symbolic" : "go-next-symbolic") : ""
-                leadingIcon: root.onFavorites ? "" : (mirrored ? "go-next-symbolic" : "go-previous-symbolic")
-                onClicked: root.show(root.onFavorites ? 1 : 0)
+                text: root.rowName(0)
+                checked: root.onFavorites
+                onClicked: root.show(0)
+            }
+            PageTab {
+                text: i18nc("@title:tab all applications", "All")
+                checked: !root.onFavorites
+                onClicked: root.show(1)
+            }
+            Item {
+                Layout.fillWidth: true
             }
         }
 
@@ -98,11 +129,13 @@ FocusScope {
                 delegate: PillButton {
                     required property int index
                     required property var model
-                    visible: index > 0 && model.isSeparator !== true
+                    // row 1 is every app: that is the All title itself
+                    visible: index > 1 && model.isSeparator !== true
                     quiet: true
                     checked: root.currentRow === index
-                    text: index === 1 ? i18nc("@option all application categories", "All") : (model.display ?? "")
-                    onClicked: root.show(index)
+                    text: model.display ?? ""
+                    // click the selected category again to go back to every app
+                    onClicked: root.show(checked ? 1 : index)
                 }
             }
         }

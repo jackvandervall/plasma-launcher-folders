@@ -154,8 +154,8 @@ BasePage {
 
         readonly property string preferredFavoritesViewObjectName: Plasmoid.configuration.favoritesDisplay === 0 ? "favoritesGridView" : "favoritesListView"
         readonly property Component preferredFavoritesViewComponent: Plasmoid.configuration.favoritesDisplay === 0 ? favoritesGridViewComponent : favoritesListViewComponent
-        readonly property string preferredAllAppsViewObjectName: Plasmoid.configuration.applicationsDisplay === 0 ? "listOfGridsView" : "applicationsListView"
-        readonly property Component preferredAllAppsViewComponent: Plasmoid.configuration.applicationsDisplay === 0 ? listOfGridsViewComponent : applicationsListViewComponent
+        readonly property string preferredAllAppsViewObjectName: root.clean || Plasmoid.configuration.applicationsDisplay === 0 ? "listOfGridsView" : "applicationsListView"
+        readonly property Component preferredAllAppsViewComponent: root.clean || Plasmoid.configuration.applicationsDisplay === 0 ? listOfGridsViewComponent : applicationsListViewComponent
 
         // In the clean layout, a category looks like Favourites
         readonly property bool appsInGrid: root.clean || Plasmoid.configuration.applicationsDisplay === 0

@@ -30,7 +30,10 @@ EmptyPage {
     bottomPadding: -kickoff.backgroundMetrics.bottomPadding
     readonly property var appletInterface: kickoff
 
-    Layout.minimumWidth: implicitWidth
+    // The clean layout opens at its natural size (6 columns), and can be made as small as 4 columns and 2 rows
+    readonly property int cleanShrinkColumns: Math.max(0, kickoff.gridColumnCount - 4)
+    readonly property int cleanShrinkRows: Math.max(0, kickoff.minimumGridRowCount - 2)
+    Layout.minimumWidth: implicitWidth - (kickoff.cleanLayout ? cleanShrinkColumns * KickoffSingleton.gridCellSize : 0)
     Layout.minimumHeight: {
         const stackView = normalPage.contentItem as HorizontalStackView
         const basePage = stackView.currentItem as BasePage
@@ -38,10 +41,8 @@ EmptyPage {
 
         return root.calculateTotalHeightForContentHeight(
             normalPage.calculateTotalHeightForContentHeight(basePage.pageBarBaseHeight + contentAreaItem.implicitHeight))
+            - (kickoff.cleanLayout ? cleanShrinkRows * KickoffSingleton.gridCellSize : 0)
     }
-    // The clean layout has one size; the classic one can be resized
-    Layout.maximumWidth: kickoff.cleanLayout ? implicitWidth : Infinity
-    Layout.maximumHeight: kickoff.cleanLayout ? Math.max(implicitHeight, Layout.minimumHeight) : Infinity
 
     property alias normalPage: normalPage
     property bool blockingHoverFocus: true

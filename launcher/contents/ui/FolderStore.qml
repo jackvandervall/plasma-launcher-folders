@@ -130,6 +130,55 @@ QtObject {
         save(folders);
     }
 
+    //BEGIN Several apps at once (Ctrl+click selection)
+    // Moves the apps into the folder, in the order given.
+    function addApps(folderId, appIds) {
+        if (!find(folderId)) {
+            return;
+        }
+        const ids = (appIds ?? []).filter(a => !!a);
+        for (const appId of ids) {
+            if (favoritesModel && !favoritesModel.isFavorite(appId)) {
+                favoritesModel.addFavorite(appId);
+            }
+        }
+        const folders = copy();
+        for (const f of folders) {
+            f.apps = f.apps.filter(a => !ids.includes(a));
+        }
+        const target = folders.find(x => x.id === folderId);
+        target.apps = target.apps.concat(ids);
+        save(folders);
+    }
+
+    // Takes the apps out of their folders; they stay favourites.
+    function removeApps(appIds) {
+        const folders = copy();
+        for (const f of folders) {
+            f.apps = f.apps.filter(a => !appIds.includes(a));
+        }
+        save(folders);
+    }
+
+    // Removes the apps from Favourites (and so from their folders). The apps stay installed.
+    function unfavorite(appIds) {
+        removeApps(appIds);
+        for (const appId of appIds) {
+            if (favoritesModel && favoritesModel.isFavorite(appId)) {
+                favoritesModel.removeFavorite(appId);
+            }
+        }
+    }
+
+    // Deletes the folder and removes its apps from Favourites.
+    function removeWithApps(folderId) {
+        const f = find(folderId);
+        if (f) {
+            unfavorite(f.apps.slice());
+        }
+    }
+    //END
+
     function newFolderWith(appId) {
         const folderId = create(i18n("New Folder"), [appId]);
         if (folderId) {
@@ -227,8 +276,36 @@ QtObject {
             { text: i18n("Open"), icon: "folder-open", actionId: "_folder_open", actionArgument: { folderId } },
             { text: i18n("Rename…"), icon: "edit-rename", actionId: "_folder_rename", actionArgument: { folderId } },
             { type: "separator", actionId: "_folder_separator" },
-            { text: i18n("Delete Folder (apps stay in Favourites)"), icon: "edit-delete", actionId: "_folder_delete", actionArgument: { folderId } },
+            { text: i18n("Delete Folder, Keep Its Apps in Favourites"), icon: "edit-delete", actionId: "_folder_delete", actionArgument: { folderId } },
+            { text: i18n("Delete Folder and Remove Its Apps from Favourites"), icon: "bookmark-remove", actionId: "_folder_delete_with_apps", actionArgument: { folderId } },
         ];
+    }
+
+    // For the apps selected with Ctrl+click
+    function selectionActions(appIds) {
+        const n = appIds.length;
+        const sub = [];
+        for (const f of list) {
+            sub.push({ text: f.name, icon: "folder", actionId: "_folder_move_many", actionArgument: { folderId: f.id, appIds } });
+        }
+        if (sub.length > 0) {
+            sub.push({ type: "separator", actionId: "_folder_separator" });
+        }
+        sub.push({ text: i18n("New Folder"), icon: "folder-new", actionId: "_folder_new_many", actionArgument: { appIds } });
+
+        const actions = [
+            { type: "title", text: i18np("1 app selected", "%1 apps selected", n) },
+            { text: i18n("Add to Folder"), icon: "folder", subActions: sub },
+        ];
+        if (appIds.some(a => folderOf(a) !== "")) {
+            actions.push({ text: i18n("Take out of Folder"), icon: "folder-open", actionId: "_folder_takeout_many", actionArgument: { appIds } });
+        }
+        actions.push(
+            { text: i18n("Remove from Favourites"), icon: "bookmark-remove", actionId: "_folder_unfavorite_many", actionArgument: { appIds } },
+            { type: "separator", actionId: "_folder_separator" },
+            { text: i18n("Clear Selection"), icon: "edit-select-none", actionId: "_folder_select_none" },
+        );
+        return actions;
     }
 
     function handleAction(actionId, arg) {
@@ -244,6 +321,22 @@ QtObject {
             openRequested(arg.folderId, true);
         } else if (actionId === "_folder_delete") {
             remove(arg.folderId);
+        } else if (actionId === "_folder_delete_with_apps") {
+            removeWithApps(arg.folderId);
+        } else if (actionId === "_folder_move_many") {
+            addApps(arg.folderId, arg.appIds);
+        } else if (actionId === "_folder_new_many") {
+            const folderId = create(i18n("New Folder"), arg.appIds);
+            if (folderId) {
+                openRequested(folderId, true);
+            }
+        } else if (actionId === "_folder_takeout_many") {
+            removeApps(arg.appIds);
+        } else if (actionId === "_folder_unfavorite_many") {
+            unfavorite(arg.appIds);
+        }
+        if (actionId.endsWith("_many") || actionId === "_folder_select_none") {
+            kickoff.clearSelection();
         }
     }
     //END

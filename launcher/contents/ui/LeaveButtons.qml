@@ -37,13 +37,13 @@ RowLayout {
             configuredImplicitWidth_TextBesideIcon += overflowMenuButtonTextBesideIcon.implicitWidth + spacing;
         }
 
-        // Clean layout: everything behind one power button
+        // Clean layout: a Lock button, and everything else behind one power button
         const clean = kickoff.cleanLayout;
-        const collapseActionButtons = clean || configuredImplicitWidth_IconOnly > maximumWidth;
+        const collapseActionButtons = !clean && configuredImplicitWidth_IconOnly > maximumWidth;
         const collapseOverflowMenuButton = clean || (!collapseActionButtons && configuredImplicitWidth_TextBesideIcon > maximumWidth);
 
         // Can't rely on the transient Item::visible property
-        const overflowMenuButtonIsVisible = collapseActionButtons || !allActionsArePrimary;
+        const overflowMenuButtonIsVisible = clean || collapseActionButtons || !allActionsArePrimary;
 
         return {
             allActionsArePrimary,
@@ -63,10 +63,12 @@ RowLayout {
     component FilteredModel : KItemModels.KSortFilterProxyModel {
         sourceModel: systemModel
 
-        function systemFavoritesContainsRow(sourceRow, sourceParent) {
+        function favoriteIdOfRow(sourceRow, sourceParent) {
             const FavoriteIdRole = sourceModel.KItemModels.KRoleNames.role("favoriteId");
-            const favoriteId = sourceModel.data(sourceModel.index(sourceRow, 0, sourceParent), FavoriteIdRole);
-            return String(Plasmoid.configuration.systemFavorites).includes(favoriteId);
+            return String(sourceModel.data(sourceModel.index(sourceRow, 0, sourceParent), FavoriteIdRole));
+        }
+        function systemFavoritesContainsRow(sourceRow, sourceParent) {
+            return String(Plasmoid.configuration.systemFavorites).includes(favoriteIdOfRow(sourceRow, sourceParent));
         }
 
         function trigger(index) {
@@ -85,13 +87,16 @@ RowLayout {
 
     FilteredModel {
         id: filteredButtonsModel
-        filterRowCallback: (sourceRow, sourceParent) =>
-            systemFavoritesContainsRow(sourceRow, sourceParent)
+        filterRowCallback: kickoff.cleanLayout
+            ? (sourceRow, sourceParent) => favoriteIdOfRow(sourceRow, sourceParent) === "lock-screen"
+            : (sourceRow, sourceParent) => systemFavoritesContainsRow(sourceRow, sourceParent)
     }
 
     FilteredModel {
         id: filteredMenuItemsModel
-        filterRowCallback: root.__layout.collapseActionButtons
+        filterRowCallback: kickoff.cleanLayout
+            ? (sourceRow, sourceParent) => favoriteIdOfRow(sourceRow, sourceParent) !== "lock-screen"
+            : root.__layout.collapseActionButtons
             ? null /*i.e. keep all rows*/
             : (sourceRow, sourceParent) => !systemFavoritesContainsRow(sourceRow, sourceParent)
     }
@@ -102,7 +107,6 @@ RowLayout {
 
     RowLayout {
         id: buttonsRepeaterRow
-        visible: !kickoff.cleanLayout
         // HACK Can't use `visible` property, as the layout needs to be
         // visible to be able to update its implicit size, which in turn is
         // be used to set collapseActionButtons.
@@ -118,14 +122,17 @@ RowLayout {
                 required property var model
 
                 text: model.display
-                icon.name: model.decoration
+                icon.name: kickoff.cleanLayout && model.favoriteId === "lock-screen" ? "system-lock-screen-symbolic" : model.decoration
                 onClicked: {
                     filteredButtonsModel.trigger(index);
                     if (kickoff.hideOnWindowDeactivate) {
                         kickoff.expanded = false;
                     }
                 }
-                display: Plasmoid.configuration.showActionButtonCaptions ? PC3.AbstractButton.TextBesideIcon : PC3.AbstractButton.IconOnly;
+                display: Plasmoid.configuration.showActionButtonCaptions && !kickoff.cleanLayout ? PC3.AbstractButton.TextBesideIcon : PC3.AbstractButton.IconOnly;
+                icon.width: kickoff.cleanLayout ? Kirigami.Units.iconSizes.smallMedium : undefined
+                icon.height: kickoff.cleanLayout ? Kirigami.Units.iconSizes.smallMedium : undefined
+                focusPolicy: kickoff.cleanLayout ? Qt.TabFocus : Qt.StrongFocus
                 Layout.rightMargin: model.favoriteId === "switch-user" && root.__layout.allActionsArePrimary ? Kirigami.Units.gridUnit : undefined
 
                 PC3.ToolTip.text: text
@@ -168,6 +175,7 @@ RowLayout {
     // without binding loops.
     component OverflowMenuButton : PC3.ToolButton {
         Accessible.role: Accessible.ButtonMenu
+        focusPolicy: kickoff.cleanLayout ? Qt.TabFocus : Qt.StrongFocus
         icon.width: Kirigami.Units.iconSizes.smallMedium
         icon.height: Kirigami.Units.iconSizes.smallMedium
         icon.name: kickoff.cleanLayout ? "system-shutdown-symbolic" : ["system-log-out", "system-shutdown", "view-more-symbolic", "view-more-symbolic"][Plasmoid.configuration.primaryActions]

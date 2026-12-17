@@ -30,6 +30,18 @@ PlasmaExtras.PlasmoidHeading {
     property real preferredNameAndIconWidth: 0
 
     readonly property bool clean: kickoff.cleanLayout
+
+    // Back to Favourites, if another page is shown. Goes through the page itself, because
+    // kickoff.sideBar is unset while search results are shown.
+    function showFavorites(): bool {
+        const page = kickoff.fullRepresentationItem?.normalPage?.contentItem?.currentItem
+        const list = page?.sideBarItem
+        if (list && list.currentIndex > 0) {
+            list.currentIndex = 0
+            return true
+        }
+        return false
+    }
     readonly property real sidePadding: clean ? kickoff.pagePadding : kickoff.backgroundMetrics.leftPadding
 
     contentHeight: layoutContainer.height
@@ -216,13 +228,69 @@ PlasmaExtras.PlasmoidHeading {
                         function onExpandedChanged() {
                             if (!kickoff.expanded) {
                                 searchField.clear()
+                                // Clean layout: always open on Favourites
+                                if (root.clean) {
+                                    root.showFavorites()
+                                }
+                            } else if (root.clean) {
+                                // ... ready to type
+                                searchField.forceActiveFocus(Qt.PopupFocusReason)
                             }
                         }
                     }
                     onTextEdited: {
                         searchField.forceActiveFocus(Qt.ShortcutFocusReason)
                     }
-                    Keys.priority: Keys.AfterItem
+
+                    // Clean layout: a quiet rounded field without a focus outline; the text
+                    // cursor shows that you can type. Clicks on buttons and tabs leave the
+                    // focus here, and typing anywhere in the launcher also ends up here.
+                    Binding {
+                        target: searchField
+                        property: "background"
+                        when: root.clean
+                        value: searchField.cleanBackground
+                        restoreMode: Binding.RestoreBindingOrValue
+                    }
+                    readonly property Item cleanBackground: Rectangle {
+                            // Plasma's field leaves room for its search icon only if the background has margins
+                            readonly property QtObject margins: QtObject {
+                                readonly property real left: Kirigami.Units.smallSpacing * 3
+                                readonly property real right: Kirigami.Units.smallSpacing * 3
+                                readonly property real top: Kirigami.Units.smallSpacing * 2
+                                readonly property real bottom: Kirigami.Units.smallSpacing * 2
+                            }
+                            radius: height / 2
+                            color: Qt.alpha(Kirigami.Theme.textColor, searchField.hovered && !searchField.activeFocus ? 0.11 : 0.08)
+                            border.width: 1
+                            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
+                            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+                    }
+                    // Clean layout: Esc clears the search, then goes back to Favourites, then closes
+                    // With apps selected (Ctrl+click): Delete removes them from Favourites
+                    Keys.onDeletePressed: event => {
+                        if (searchField.text.length === 0 && kickoff.selectedApps.length > 0) {
+                            kickoff.folders.unfavorite(kickoff.selectedApps.slice())
+                            kickoff.clearSelection()
+                        } else {
+                            event.accepted = false
+                        }
+                    }
+                    Keys.onEscapePressed: event => {
+                        if (kickoff.selectedApps.length > 0) {
+                            kickoff.clearSelection()
+                        } else if (!root.clean) {
+                            event.accepted = false
+                        } else if (searchField.text.length > 0) {
+                            searchField.clear()
+                        } else if (root.showFavorites()) {
+                            // went back
+                        } else {
+                            event.accepted = false
+                        }
+                    }
+                    // (an empty text field would eat Delete, so look at keys first while apps are selected)
+                    Keys.priority: kickoff.selectedApps.length > 0 && searchField.text.length === 0 ? Keys.BeforeItem : Keys.AfterItem
                     Keys.forwardTo: {
                         if (kickoff.contentArea === null) {
                             return []

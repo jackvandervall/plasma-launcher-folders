@@ -23,7 +23,7 @@ T.Button {
     horizontalPadding: Kirigami.Units.largeSpacing * 1.25
     verticalPadding: Kirigami.Units.smallSpacing
     hoverEnabled: true
-    focusPolicy: Qt.TabFocus
+    focusPolicy: Qt.TabFocus  // a click leaves the keyboard focus in the search field
 
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()

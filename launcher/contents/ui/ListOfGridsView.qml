@@ -24,7 +24,10 @@ KickoffListView {
         required property int index
         required property string section
 
-        width: root.width
+        // Clean layout: as wide as the list's content, so it has as many columns as Favourites
+        width: kickoff.cleanLayout ? root.view.width - root.view.leftMargin - root.view.rightMargin : root.width
+        view.leftMargin: kickoff.cleanLayout ? 0 : kickoff.backgroundMetrics.leftPadding
+        view.rightMargin: kickoff.cleanLayout ? 0 : kickoff.backgroundMetrics.rightPadding
 
         isCurrentSectionGrid: ListView.isCurrentItem
         isSearchFieldActive: kickoff.contentArea === root && kickoff.searchField.activeFocus

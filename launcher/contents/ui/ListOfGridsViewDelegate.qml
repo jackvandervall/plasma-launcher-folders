@@ -39,6 +39,8 @@ KickoffGridView {
 
         background: Loader {
             active: itemDelegate.GridView.isCurrentItem && root.isCurrentSectionGrid
+                // Clean layout: like Favourites, only while hovered or reached with the keyboard
+                && (!kickoff.cleanLayout || itemDelegate.mouseArea.containsMouse || root.view.activeFocus)
             sourceComponent: PlasmaExtras.Highlight {
                 anchors.fill: parent
                 z: (root.Drag.active ?? false) ? 3 : 0

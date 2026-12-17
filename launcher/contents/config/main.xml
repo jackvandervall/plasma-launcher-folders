@@ -73,6 +73,12 @@
             <label>Whether to highlight newly-installed applications</label>
             <default>true</default>
         </entry>
+        <entry name="folderGridSize" type="Int">
+            <label>Columns and rows of an open folder (Ctrl+scroll in a folder changes it)</label>
+            <default>3</default>
+            <min>3</min>
+            <max>5</max>
+        </entry>
         <entry name="cleanLayout" type="Bool">
             <label>Whether to use the clean layout: search, favourites, and one button each for all applications and power</label>
             <default>true</default>

@@ -49,6 +49,11 @@ T.ItemDelegate {
         ? kickoff.folders.folderOf(String(model.favoriteId ?? "")) : ""
     readonly property bool isFolder: folderId !== ""
     readonly property string folderName: isFolder ? (kickoff.folders.find(folderId)?.name ?? "") : ""
+    // An app in Favourites or in an open folder: can be selected with Ctrl+click
+    readonly property string favoriteAppId: (view?.model?.isFavoritesProxy === true && !isFolder && model)
+        ? String(model.favoriteId ?? "") : ""
+    readonly property bool selected: favoriteAppId !== "" && kickoff.isSelected(favoriteAppId)
+    readonly property bool inOpenFolder: view?.model?.isFavoritesProxy === true && view.model.folderId !== ""
     readonly property bool hasActionList: model && (model.favoriteId !== null || ("hasActionList" in model && model.hasActionList === true))
     property bool isSearchResult: false
 
@@ -75,6 +80,22 @@ T.ItemDelegate {
     down: mouseArea.pressed || dragHandler.active
 
     function openActionMenu(x = undefined, y = undefined) {
+        // Right-click on one of the selected apps: actions for all of them.
+        // Right-click elsewhere ends the selection.
+        if (kickoff.selectedApps.length > 0) {
+            if (selected) {
+                ActionMenu.plasmoid = kickoff;
+                ActionMenu.menu.visualParent = root;
+                ActionMenu.actionList = kickoff.folders.selectionActions(kickoff.selectedApps.slice());
+                if (x !== undefined && y !== undefined) {
+                    ActionMenu.menu.open(x, y);
+                } else {
+                    ActionMenu.menu.openRelative();
+                }
+                return;
+            }
+            kickoff.clearSelection();
+        }
         if (isFolder) {
             ActionMenu.plasmoid = kickoff;
             ActionMenu.menu.visualParent = root;
@@ -180,9 +201,42 @@ T.ItemDelegate {
         }
     }
 
+    // Selection keys, in Favourites and open folders:
+    //   Ctrl+Space selects or unselects, Ctrl+A selects every app here,
+    //   Delete removes the selected apps (or this one) from Favourites, Esc ends the selection
+    Keys.onPressed: event => {
+        if (root.view?.model?.isFavoritesProxy !== true) {
+            return
+        }
+        if (event.key === Qt.Key_A && event.modifiers & Qt.ControlModifier) {
+            const m = root.view.model
+            const ids = []
+            for (let row = 0; row < m.count; row++) {
+                const id = String(m.data(m.index(row, 0), m.favoriteIdRole) ?? "")
+                if (id && (m.folderId !== "" || kickoff.folders.folderOf(id) === "")) {
+                    ids.push(id)
+                }
+            }
+            kickoff.selectedApps = ids
+            event.accepted = true
+        } else if (event.key === Qt.Key_Delete && event.modifiers === Qt.NoModifier) {
+            const ids = kickoff.selectedApps.length > 0 ? kickoff.selectedApps.slice() : (root.favoriteAppId ? [root.favoriteAppId] : [])
+            if (ids.length > 0) {
+                kickoff.folders.unfavorite(ids)
+                kickoff.clearSelection()
+                event.accepted = true
+            }
+        } else if (event.key === Qt.Key_Escape && kickoff.selectedApps.length > 0) {
+            kickoff.clearSelection()
+            event.accepted = true
+        }
+    }
+
     // Don't launch a focused item that isn't visibly highlighted; show it first
     Keys.onSpacePressed: event => {
-        if (root.view?.transientHighlight === true && !root.highlightShown) {
+        if (event.modifiers & Qt.ControlModifier && root.favoriteAppId !== "") {
+            kickoff.toggleSelected(root.favoriteAppId)
+        } else if (root.view?.transientHighlight === true && !root.highlightShown) {
             root.view.keyboardHighlight = true
         } else {
             event.accepted = false
@@ -286,9 +340,16 @@ T.ItemDelegate {
             }
         }
         onClicked: mouse => {
-            if (mouse.button === Qt.LeftButton) {
-                root.action.trigger()
+            if (mouse.button !== Qt.LeftButton) {
+                return
             }
+            // Ctrl+click selects an app instead of opening it
+            if (mouse.modifiers & Qt.ControlModifier && root.favoriteAppId !== "") {
+                kickoff.toggleSelected(root.favoriteAppId)
+                return
+            }
+            kickoff.clearSelection()
+            root.action.trigger()
         }
 
         TapHandler {
@@ -297,9 +358,23 @@ T.ItemDelegate {
         }
     }
 
+    // Favourites: a short hint about the shortcuts, under the name if that is cut off
+    readonly property string shortcutHint: {
+        if (root.favoriteAppId === "" || !kickoff.cleanLayout) {
+            return ""
+        }
+        const hint = kickoff.selectedApps.length > 0
+            ? i18nc("@info:tooltip", "Ctrl+click to select · Right-click for actions")
+            : i18nc("@info:tooltip", "Ctrl+click to select")
+        return root.inOpenFolder ? hint + "\n" + i18nc("@info:tooltip", "Ctrl+scroll to change the size") : hint
+    }
+
     PC3.ToolTip.text: {
         if (root.isFolder) {
             return root.labelTruncated ? root.folderName : ""
+        }
+        if (root.shortcutHint !== "") {
+            return root.labelTruncated ? (model?.display ?? "") + "\n" + root.shortcutHint : root.shortcutHint
         }
         if (root.labelTruncated) {
             return model?.display ?? ""
@@ -310,19 +385,51 @@ T.ItemDelegate {
         return ""
     }
     PC3.ToolTip.visible: mouseArea.containsMouse && PC3.ToolTip.text.length > 0
-    PC3.ToolTip.delay: Kirigami.Units.toolTipDelay
+    PC3.ToolTip.delay: root.shortcutHint !== "" ? 500 : Kirigami.Units.toolTipDelay
 
-    background: Loader {
-        active: root.highlightShown
-        sourceComponent: PlasmaExtras.Highlight {
+    background: Item {
+        // selected with Ctrl+click: a tinted tile with a check mark
+        Rectangle {
             anchors.fill: parent
-            z: (root.Drag.active ?? false) ? 3 : 0
-            hovered: true
+            visible: root.selected
+            radius: Kirigami.Units.cornerRadius * 2
+            color: Qt.alpha(Kirigami.Theme.highlightColor, 0.22)
+            border.width: 1
+            border.color: Qt.alpha(Kirigami.Theme.highlightColor, 0.6)
 
-            pressed: root.down  && !root.isCategoryListItem
+            Rectangle {
+                anchors {
+                    top: parent.top
+                    right: parent.right
+                    margins: Kirigami.Units.smallSpacing
+                }
+                width: Kirigami.Units.iconSizes.small
+                height: width
+                radius: width / 2
+                color: Kirigami.Theme.highlightColor
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    width: parent.width - 4
+                    height: width
+                    source: "checkmark-symbolic"
+                    color: Kirigami.Theme.highlightedTextColor
+                    isMask: true
+                }
+            }
+        }
 
-            active: root.view.activeFocus ||
-                    (kickoff.contentArea === root && kickoff.searchField.activeFocus)
+        Loader {
+            anchors.fill: parent
+            active: root.highlightShown
+            sourceComponent: PlasmaExtras.Highlight {
+                z: (root.Drag.active ?? false) ? 3 : 0
+                hovered: true
+
+                pressed: root.down  && !root.isCategoryListItem
+
+                active: root.view.activeFocus ||
+                        (kickoff.contentArea === root && kickoff.searchField.activeFocus)
+            }
         }
     }
 }

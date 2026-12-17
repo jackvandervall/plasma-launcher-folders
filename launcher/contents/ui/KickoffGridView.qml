@@ -27,6 +27,8 @@ EmptyPage {
     property alias delegate: view.delegate
     property alias flickableToScroll: wheelHandler.target
     property alias view: view
+    property bool zoomEnabled: false
+    signal zoomRequested(int step)
 
     clip: view.height < view.contentHeight
 
@@ -184,6 +186,12 @@ EmptyPage {
             verticalStepSize: 20 * Qt.styleHints.wheelScrollLines
 
             onWheel: wheel => {
+                // Ctrl+scroll: let the view's owner zoom instead (open folders use it)
+                if (wheel.modifiers & Qt.ControlModifier && root.zoomEnabled) {
+                    root.zoomRequested(wheel.angleDelta.y > 0 ? 1 : wheel.angleDelta.y < 0 ? -1 : 0)
+                    wheel.accepted = true
+                    return
+                }
                 view.movedWithWheel = true
                 view.movedWithKeyboard = false
                 movedWithWheelTimer.restart()

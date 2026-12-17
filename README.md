@@ -36,12 +36,33 @@ KDE Plasma's Application Launcher in a **clean, calm layout**, plus **iPhone-sty
 ### Layout
 
 - **Search** at the top, your **Favourites** and folders below it. No recommendations.
-- **All Applications** opens the full list, with the categories in a row above it. **Back** or Esc returns
-  to Favourites.
-- **One power button** at the bottom holds Sleep, Restart, Shut Down, Lock, Log Out and the rest.
+- **Favourites | All**: two titles at the top switch between your favourites and every app, shown as the
+  same big icons. Under **All**, pick a category; click it again to see every app.
+- **Lock** and **one power button** at the bottom; the power button holds Sleep, Restart, Shut Down,
+  Log Out and Switch User.
+- **Resize** it by dragging its edge; the grid follows.
+- **Typing always searches**: the search field keeps the focus when you hover or click the tabs and
+  categories. **Esc** clears the search, then goes back to Favourites, then closes the launcher. It always
+  opens on Favourites.
 
-The Places tab, the pin button and resizing the window are not in this layout. Prefer the original one, with
-the sidebar? Right-click the button → **Configure** → **Layout** → **Classic**.
+The Places tab and the pin button are not in this layout. Prefer the original one, with the sidebar?
+Right-click the button → **Configure** → **Layout** → **Classic**.
+
+### Shortcuts in Favourites
+
+Hover over a favourite for a moment to see a short reminder.
+
+| | |
+|---|---|
+| **Ctrl+click** (or Ctrl+Space) | Select apps; Ctrl+click again to unselect |
+| **Ctrl+A** | Select every app in the grid (in Favourites, the ones outside folders) |
+| **Right-click** a selected app | Add the selection to a folder, take it out of its folders, or remove it from Favourites |
+| **Delete** | Remove the selected apps (or the highlighted one) from Favourites. The apps stay installed |
+| **Esc** | Clear the selection |
+| **Ctrl+scroll**, Ctrl+plus / minus | In an open folder: make it 3 × 3, 4 × 4 or 5 × 5 |
+
+Right-clicking a folder lets you delete it and keep its apps in Favourites, or delete it and remove its apps
+from Favourites too.
 
 ### Folders
 

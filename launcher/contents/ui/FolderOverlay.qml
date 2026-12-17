@@ -13,6 +13,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PC3
 
 FocusScope {
@@ -208,9 +209,20 @@ FocusScope {
 
         readonly property real cell: KickoffSingleton.gridCellSize
         readonly property int appCount: folderGrid.count
-        // iOS: a fixed 3 x 3 card; more apps scroll inside it
-        readonly property int columns: Math.max(1, Math.min(3, Math.floor((overlay.width - Kirigami.Units.gridUnit * 2) / cell)))
-        readonly property int rows: 3
+        // iOS: a 3 x 3 card; more apps scroll inside it. Ctrl+scroll makes it 4 x 4 or 5 x 5,
+        // as far as it fits.
+        readonly property int size: Plasmoid.configuration.folderGridSize
+        readonly property int columns: Math.max(1, Math.min(size, Math.floor((overlay.width - Kirigami.Units.gridUnit * 2) / cell)))
+        readonly property int rows: Math.max(2, Math.min(size, Math.floor((overlay.height - nameField.height * 2 - pad * 2) / cell)))
+
+        function zoom(step: int): void {
+            const next = Math.max(3, Math.min(5, size + step))
+            if (next !== size) {
+                Plasmoid.configuration.folderGridSize = next
+            }
+        }
+        Behavior on width { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic } }
+        Behavior on height { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic } }
         readonly property real pad: Kirigami.Units.gridUnit
         readonly property bool scrolls: appCount > columns * rows
 
@@ -272,6 +284,13 @@ FocusScope {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onPressed: folderGrid.view.forceActiveFocus(Qt.MouseFocusReason)
+            onWheel: wheel => {
+                if (wheel.modifiers & Qt.ControlModifier) {
+                    card.zoom(wheel.angleDelta.y > 0 ? 1 : wheel.angleDelta.y < 0 ? -1 : 0)
+                } else {
+                    wheel.accepted = false
+                }
+            }
         }
 
         KickoffGridView {
@@ -290,7 +309,22 @@ FocusScope {
             footer: null
             view.leftMargin: 0
             view.rightMargin: 0
+            zoomEnabled: true
+            onZoomRequested: step => card.zoom(step)
             Keys.onEscapePressed: overlay.close()
+            // Ctrl+plus and Ctrl+minus do the same as Ctrl+scroll
+            Keys.onPressed: event => {
+                if (!(event.modifiers & Qt.ControlModifier)) {
+                    return
+                }
+                if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) {
+                    card.zoom(1)
+                    event.accepted = true
+                } else if (event.key === Qt.Key_Minus) {
+                    card.zoom(-1)
+                    event.accepted = true
+                }
+            }
         }
     }
 }
