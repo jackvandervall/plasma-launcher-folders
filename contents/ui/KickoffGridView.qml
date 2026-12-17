@@ -83,6 +83,10 @@ EmptyPage {
         }
         property bool movedWithKeyboard: false
         property bool movedWithWheel: false
+        // Favourites (top level and open folders): highlight an item only while it is hovered
+        // or navigated to with the keyboard, instead of leaving it on the last one
+        readonly property bool transientHighlight: model?.isFavoritesProxy === true
+        property bool keyboardHighlight: false
 
         // NOTE: parent is the contentItem that Control subclasses automatically
         // create when no contentItem is set, but content is added.
@@ -189,6 +193,7 @@ EmptyPage {
             target: kickoff
             function onExpandedChanged() {
                 if (!kickoff.expanded) {
+                    view.keyboardHighlight = false
                     view.currentIndex = 0
                     view.positionViewAtBeginning()
                 }
@@ -216,15 +221,35 @@ EmptyPage {
             event.accepted = true
         }
 
+        // Nothing is highlighted yet: the first key press shows where we are instead of acting on it
+        function revealCurrentItem(event): bool {
+            const delegate = currentItem as AbstractKickoffItemDelegate
+            if (!transientHighlight || count === 0 || delegate?.highlightShown || ![Qt.Key_Return, Qt.Key_Enter, Qt.Key_Down, kickoff.searchField.activeFocus ? -1 : Qt.Key_Right].includes(event.key)) {
+                return false
+            }
+            if (currentIndex < 0) {
+                currentIndex = 0
+            }
+            keyboardHighlight = true
+            movedWithKeyboard = true
+            movedWithKeyboardTimer.restart()
+            focusCurrentItem(event, Qt.TabFocusReason)
+            return true
+        }
+
         Keys.onMenuPressed: event => {
             const delegate = currentItem as AbstractKickoffItemDelegate;
             if (delegate !== null) {
+                keyboardHighlight = true
                 delegate.forceActiveFocus(Qt.ShortcutFocusReason)
                 delegate.openActionMenu()
             }
         }
 
         Keys.onPressed: event => {
+            if (revealCurrentItem(event)) {
+                return
+            }
             const targetX = currentItem ? currentItem.x : contentX
             let targetY = currentItem ? currentItem.y : contentY
             let targetIndex = currentIndex
@@ -321,6 +346,7 @@ EmptyPage {
             }
             movedWithKeyboard = event.accepted
             if (movedWithKeyboard) {
+                keyboardHighlight = true
                 movedWithKeyboardTimer.restart()
             }
         }

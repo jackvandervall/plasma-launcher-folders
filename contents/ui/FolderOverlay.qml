@@ -27,6 +27,7 @@ FocusScope {
     readonly property var folder: kickoff.folders.find(folderId)
     readonly property alias panel: card
     readonly property alias folderView: folderGrid
+    readonly property bool editingName: nameField.activeFocus
     property bool takeoutHint: false
 
     // 0 = folder icon, 1 = fully open card
@@ -73,6 +74,7 @@ FocusScope {
         opened = true
         openAnim.start()
         folderGrid.currentIndex = -1
+        folderGrid.view.keyboardHighlight = false
         if (editName) {
             nameField.forceActiveFocus(Qt.ShortcutFocusReason)
             nameField.selectAll()
@@ -172,15 +174,14 @@ FocusScope {
         font.weight: Font.Bold
         color: Kirigami.Theme.textColor
         selectByMouse: true
-        // looks like a title; a soft pill shows it can be edited
+        // plain title; click to edit it in place, a soft pill shows while editing
         background: Rectangle {
             radius: height / 2
-            color: Qt.alpha(Kirigami.Theme.textColor, nameField.activeFocus ? 0.12 : (nameHover.hovered ? 0.06 : 0))
+            color: Qt.alpha(Kirigami.Theme.textColor, nameField.activeFocus ? 0.12 : 0)
             Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
         }
         HoverHandler {
-            id: nameHover
-            cursorShape: Qt.IBeamCursor
+            cursorShape: nameField.activeFocus ? Qt.IBeamCursor : Qt.ArrowCursor
         }
         onAccepted: {
             overlay.commitName()
@@ -263,10 +264,11 @@ FocusScope {
             }
         }
 
-        // keep clicks inside the card from closing the folder
+        // keep clicks inside the card from closing the folder; they do end editing the name
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onPressed: folderGrid.view.forceActiveFocus(Qt.MouseFocusReason)
         }
 
         KickoffGridView {

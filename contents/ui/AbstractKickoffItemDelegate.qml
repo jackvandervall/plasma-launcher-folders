@@ -63,6 +63,9 @@ T.ItemDelegate {
 
     readonly property bool iconAndLabelsShouldlookSelected: down && !isCategoryListItem
 
+    readonly property bool highlightShown: ((GridView.isCurrentItem || ListView.isCurrentItem) ?? false)
+        && (view?.transientHighlight !== true || view.keyboardHighlight || mouseArea.containsMouse || down)
+
     property bool labelTruncated: false
     property bool descriptionTruncated: false
     property bool descriptionVisible: true
@@ -177,6 +180,15 @@ T.ItemDelegate {
         }
     }
 
+    // Don't launch a focused item that isn't visibly highlighted; show it first
+    Keys.onSpacePressed: event => {
+        if (root.view?.transientHighlight === true && !root.highlightShown) {
+            root.view.keyboardHighlight = true
+        } else {
+            event.accepted = false
+        }
+    }
+
     function performDrag(handler: DragHandler): void {
         if (!handler.active) {
             kickoff.dragSource.Drag.active = false;
@@ -249,14 +261,21 @@ T.ItemDelegate {
             // activeFocus first to be more efficient. Keep activeFocus
             // stable if it's on the searchField to avoid unintentional
             // activation with Space key presses.
-            if (!root.activeFocus && !kickoff.searchField?.activeFocus) {
+            // Same for the folder name while it is being edited.
+            if (!root.activeFocus && !kickoff.searchField?.activeFocus && !kickoff.folderOverlay?.editingName) {
                 root.forceActiveFocus(Qt.MouseFocusReason)
+            }
+            if (root.view.transientHighlight === true) {
+                root.view.keyboardHighlight = false
             }
             // No need to check currentIndex first because it's
             // built into QQuickListView::setCurrentIndex() already
             root.view.currentIndex = root.index
         }
         onPressed: mouse => {
+            if (root.view.transientHighlight === true) {
+                root.view.keyboardHighlight = false
+            }
             // Select and focus on press to improve responsiveness and touch feedback
             root.view.currentIndex = root.index
             root.forceActiveFocus(Qt.MouseFocusReason)
@@ -294,7 +313,7 @@ T.ItemDelegate {
     PC3.ToolTip.delay: Kirigami.Units.toolTipDelay
 
     background: Loader {
-        active: (root.GridView?.isCurrentItem || root.ListView?.isCurrentItem) ?? false
+        active: root.highlightShown
         sourceComponent: PlasmaExtras.Highlight {
             anchors.fill: parent
             z: (root.Drag.active ?? false) ? 3 : 0
