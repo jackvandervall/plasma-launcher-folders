@@ -10,6 +10,11 @@
                                        outside for a moment -> the folder closes again
       - anywhere else               -> remove from Favourites (upstream behaviour);
                                        folders are never removed this way
+    Dragging one of several apps selected with Ctrl+click takes all of them along:
+      - onto a folder (or into an open one) -> all go into it
+      - onto another app                    -> a new folder with that app and all of them
+      - out of an open folder               -> all are taken out of it
+      - anywhere else                       -> a menu: new folder, take out, remove, or cancel
     Drags of non-favourites are ignored so the stock drop areas handle them.
 
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -30,6 +35,21 @@ DropArea {
     readonly property string appId: draggedItem?.model?.favoriteId ?? ""
     readonly property bool isFolderItemDrag: draggedItem?.isFolder === true
     readonly property Item overlay: kickoff.folderOverlay
+
+    // Several selected apps dragged together, in Favourites order
+    readonly property bool isGroupDrag: isFavoriteDrag && draggedItem?.selected === true && kickoff.selectedApps.length > 1
+    readonly property var groupIds: {
+        if (!isGroupDrag) {
+            return []
+        }
+        const favorites = kickoff.rootModel.favoritesModel
+        const order = []
+        for (let row = 0; row < favorites.count; ++row) {
+            order.push(String(favorites.data(favorites.index(row, 0), sourceView.model.favoriteIdRole)))
+        }
+        return kickoff.selectedApps.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b))
+    }
+    property point pointer: Qt.point(0, 0)
 
     // Reorder target, applied on drop. Nothing moves while dragging: moving rows
     // through the filtered favourites model rebuilds the grid items, which would
@@ -95,7 +115,7 @@ DropArea {
             return null
         }
         const d = view.itemAtIndex(idx)
-        if (!d || !d.model?.favoriteId) {
+        if (!d || !d.model?.favoriteId || (isGroupDrag && d.selected)) {
             return null
         }
         const p = d.mapFromItem(root, x, y)
@@ -153,7 +173,41 @@ DropArea {
         color: Kirigami.Theme.highlightColor
     }
 
+    // How many apps are being dragged, next to the pointer
+    Rectangle {
+        z: 11
+        visible: root.isGroupDrag && root.mode !== ""
+        x: root.pointer.x + Kirigami.Units.gridUnit
+        y: root.pointer.y + Kirigami.Units.gridUnit * 0.5
+        width: Math.max(height, badgeRow.implicitWidth + Kirigami.Units.largeSpacing)
+        height: countLabel.implicitHeight + Kirigami.Units.smallSpacing
+        radius: height / 2
+        color: Kirigami.Theme.highlightColor
+        Row {
+            id: badgeRow
+            anchors.centerIn: parent
+            spacing: Kirigami.Units.smallSpacing
+            Text {
+                id: countLabel
+                text: root.groupIds.length
+                color: Kirigami.Theme.highlightedTextColor
+                font.weight: Font.DemiBold
+            }
+            // letting go here asks what to do, starting with a new folder
+            Kirigami.Icon {
+                visible: kickoff.groupDropHint
+                anchors.verticalCenter: parent.verticalCenter
+                width: Kirigami.Units.iconSizes.small
+                height: width
+                source: "folder-new-symbolic"
+                color: Kirigami.Theme.highlightedTextColor
+                isMask: true
+            }
+        }
+    }
+
     function update(x: real, y: real): void {
+        pointer = Qt.point(x, y)
         let newMode = "remove"
         let combine = null
 
@@ -167,12 +221,25 @@ DropArea {
         } else if (inside(sourceView, x, y)) {
             combine = combineCandidateAt(x, y)
             if (combine && combine.isFolder) {
-                newMode = kickoff.folders.folderOf(appId) === combine.folderId ? "none" : "folder"
+                newMode = "folder"
             } else {
                 newMode = combine ? "combine" : "reorder"
             }
         } else if (isFolderItemDrag) {
             newMode = "none"   // never remove a folder by dragging it away
+        }
+
+        // A group is not reordered, and never removed just by letting go: ask instead
+        if (isGroupDrag) {
+            if (newMode === "remove" || newMode === "reorder") {
+                newMode = "ask"
+            } else if (newMode === "inside") {
+                newMode = "none"
+            } else if (newMode === "folder" && groupIds.every(a => kickoff.folders.folderOf(a) === combine.folderId)) {
+                newMode = "none"
+            }
+        } else if (newMode === "folder" && kickoff.folders.folderOf(appId) === combine.folderId) {
+            newMode = "none"
         }
 
         setCombine(newMode === "folder" || newMode === "combine" ? combine : null)
@@ -201,6 +268,7 @@ DropArea {
             overlay.takeoutHint = (newMode === "takeout")
         }
         draggedItem.removalPlaceholderActive = (newMode === "remove")
+        kickoff.groupDropHint = (newMode === "ask")
         if (newMode === "reorder" || newMode === "inside") {
             planReorder(x, y)
         } else {
@@ -223,6 +291,7 @@ DropArea {
         if (draggedItem) {
             draggedItem.removalPlaceholderActive = false
         }
+        kickoff.groupDropHint = false
     }
 
     // Put appId at position targetIndex of the open folder's grid
@@ -273,6 +342,10 @@ DropArea {
     // Applies the drop at (x, y)
     function finishDrop(x: real, y: real): void {
         update(x, y)
+        if (isGroupDrag) {
+            finishGroupDrop(x, y)
+            return
+        }
         const id = appId
         const combine = combineTarget
         const currentMode = mode
@@ -307,6 +380,40 @@ DropArea {
             Qt.callLater(() => {
                 kickoff.folders.removeApp(id)
                 kickoff.rootModel.favoritesModel.removeFavorite(id)
+            })
+        }
+    }
+
+    function finishGroupDrop(x: real, y: real): void {
+        const ids = groupIds.slice()
+        const combine = combineTarget
+        const currentMode = mode
+        const item = draggedItem
+        reset()
+
+        if (currentMode === "folder" && combine) {
+            const folderId = combine.folderId
+            Qt.callLater(() => { kickoff.folders.addApps(folderId, ids); kickoff.clearSelection() })
+        } else if (currentMode === "combine" && combine) {
+            const otherId = String(combine.model.favoriteId)
+            Qt.callLater(() => {
+                kickoff.clearSelection()
+                const folderId = kickoff.folders.create(i18n("New Folder"), [otherId].concat(ids))
+                kickoff.folders.openRequested(folderId, true)
+            })
+        } else if (currentMode === "intofolder") {
+            const folderId = overlay.folderId
+            Qt.callLater(() => { kickoff.folders.addApps(folderId, ids); kickoff.clearSelection() })
+        } else if (currentMode === "takeout") {
+            Qt.callLater(() => { kickoff.folders.removeApps(ids); kickoff.clearSelection() })
+        } else if (currentMode === "ask") {
+            // Let go anywhere else: offer what can be done with them, where the pointer is
+            const p = item.mapFromItem(root, x, y)
+            Qt.callLater(() => {
+                ActionMenu.plasmoid = kickoff
+                ActionMenu.menu.visualParent = item
+                ActionMenu.actionList = kickoff.folders.groupDropActions(ids)
+                ActionMenu.menu.open(p.x, p.y)
             })
         }
     }

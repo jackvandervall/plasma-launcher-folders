@@ -151,6 +151,7 @@ PlasmoidItem {
     property Item folderOverlay: null
     // Favourites selected with Ctrl+click (apps only, by favourite id)
     property var selectedApps: []
+    property bool groupDropHint: false // a group of them is dragged where letting go asks what to do
     function isSelected(appId: string): bool {
         return appId !== "" && selectedApps.includes(appId)
     }

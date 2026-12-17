@@ -31,6 +31,7 @@ Hover over a favourite for a moment to see a reminder.
 |---|---|
 | **Ctrl+click** | Select apps in Favourites or a folder |
 | **Right-click** a selection | Add to a folder, take out of a folder, or remove from Favourites |
+| **Drag** a selection | Onto a folder or into an open one, out of a folder, or onto an app for a new folder; let go anywhere else to choose |
 | **Delete** | Remove the selected apps from Favourites |
 | **Ctrl+A** / **Esc** | Select all / clear the selection |
 | **Ctrl+scroll** | Make an open folder 3 × 3, 4 × 4 or 5 × 5 |

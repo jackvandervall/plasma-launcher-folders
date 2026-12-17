@@ -308,6 +308,23 @@ QtObject {
         return actions;
     }
 
+    // After letting go of several dragged apps outside a folder
+    function groupDropActions(appIds) {
+        const actions = [
+            { type: "title", text: i18np("1 app", "%1 apps", appIds.length) },
+            { text: i18n("New Folder with These Apps"), icon: "folder-new", actionId: "_folder_new_many", actionArgument: { appIds } },
+        ];
+        if (appIds.some(a => folderOf(a) !== "")) {
+            actions.push({ text: i18n("Take out of Folder"), icon: "folder-open", actionId: "_folder_takeout_many", actionArgument: { appIds } });
+        }
+        actions.push(
+            { text: i18n("Remove from Favourites"), icon: "bookmark-remove", actionId: "_folder_unfavorite_many", actionArgument: { appIds } },
+            { type: "separator", actionId: "_folder_separator" },
+            { text: i18n("Cancel"), icon: "dialog-cancel", actionId: "_folder_cancel" },
+        );
+        return actions;
+    }
+
     function handleAction(actionId, arg) {
         if (actionId === "_folder_move") {
             addApp(arg.folderId, arg.appId);

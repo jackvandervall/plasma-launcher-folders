@@ -53,6 +53,11 @@ T.ItemDelegate {
     readonly property string favoriteAppId: (view?.model?.isFavoritesProxy === true && !isFolder && model)
         ? String(model.favoriteId ?? "") : ""
     readonly property bool selected: favoriteAppId !== "" && kickoff.isSelected(favoriteAppId)
+    // The selected apps fade while they are dragged together
+    readonly property bool draggedAlong: selected && kickoff.selectedApps.length > 1
+        && kickoff.dragSource.Drag.active && kickoff.dragSource.sourceItem?.selected === true
+    opacity: draggedAlong ? 0.35 : 1
+    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
     readonly property bool inOpenFolder: view?.model?.isFavoritesProxy === true && view.model.folderId !== ""
     readonly property bool hasActionList: model && (model.favoriteId !== null || ("hasActionList" in model && model.hasActionList === true))
     property bool isSearchResult: false
