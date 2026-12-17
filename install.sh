@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# Install or update "Application Launcher (with Folders)" for KDE Plasma 6.
+# Add-ons for KDE Plasma 6. Each one works on its own:
 #
-#   ./install.sh                 install / update the widget
-#   ./install.sh --replace       also swap it in for the stock Application Launcher
-#                                on your panel, keeping your favourites and settings
-#   ./install.sh --restore       put the stock Application Launcher back
-#   ./install.sh --uninstall     remove the widget (run --restore first if it's on your panel)
+#   ./install.sh launcher                install / update the launcher widget
+#   ./install.sh launcher --replace      also swap it in for the stock Application Launcher
+#                                        on your panel, keeping your favourites and settings
+#   ./install.sh launcher --restore      put the stock Application Launcher back
+#   ./install.sh launcher --uninstall    remove the widget (run --restore first if it's on your panel)
+#
+#   ./install.sh panel-line              remove the dark line from the active Plasma style
+#                                        (run it again after switching theme)
+#   ./install.sh panel-line --restore    go back to the original Plasma style
+#   ./install.sh panel-line --help       more options
+#
+# Without an add-on name, the options apply to the launcher.
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -14,9 +21,22 @@ set -euo pipefail
 ID="com.opusmatic.launcherfolders"
 STOCK="org.kde.plasma.kickoff"
 CONFIG="$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
-HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+HERE="$ROOT/launcher"
 
 die() { echo "error: $*" >&2; exit 1; }
+
+case "${1:-}" in
+    launcher)
+        shift
+        ;;
+    panel-line)
+        shift
+        command -v python3 >/dev/null || die "python3 not found"
+        exec python3 "$ROOT/panel-line/panel-line.py" "$@"
+        ;;
+esac
+
 command -v kpackagetool6 >/dev/null || die "kpackagetool6 not found (this needs KDE Plasma 6)"
 
 restart_plasma() {
@@ -64,7 +84,7 @@ case "${1:-}" in
         else
             restart_plasma
             echo "Installed. Add it via right-click on your launcher -> Show Alternatives,"
-            echo "or run ./install.sh --replace to swap it in and keep your favourites."
+            echo "or run ./install.sh launcher --replace to swap it in and keep your favourites."
         fi
         ;;
     --restore)
@@ -73,13 +93,13 @@ case "${1:-}" in
         ;;
     --uninstall)
         if [ -f "$CONFIG" ] && grep -q "^plugin=$ID$" "$CONFIG"; then
-            die "it's still on your panel; run ./install.sh --restore first"
+            die "it's still on your panel; run ./install.sh launcher --restore first"
         fi
         kpackagetool6 -t Plasma/Applet -r "$ID"
         echo "Removed."
         ;;
     -h|--help)
-        sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
         ;;
     *)
         die "unknown option '$1' (try --help)"

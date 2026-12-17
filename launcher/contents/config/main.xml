@@ -73,6 +73,18 @@
             <label>Whether to highlight newly-installed applications</label>
             <default>true</default>
         </entry>
+        <entry name="taskStyleButton" type="Bool">
+            <label>Whether the panel button looks and is sized like a Task Manager icon</label>
+            <default>true</default>
+        </entry>
+        <entry name="centerPopup" type="Bool">
+            <label>Whether the popup opens centred over the panel instead of over the button</label>
+            <default>true</default>
+        </entry>
+        <entry name="floatingPopup" type="Bool">
+            <label>Whether to leave a small gap between the popup and the panel</label>
+            <default>true</default>
+        </entry>
         <entry name="favoriteFolders" type="String">
             <label>Favourite folders as JSON: [{"id": "...", "name": "...", "apps": ["favoriteId", ...]}]</label>
             <default>[]</default>

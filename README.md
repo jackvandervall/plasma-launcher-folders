@@ -1,10 +1,27 @@
-# Application Launcher with Folders (KDE Plasma 6)
+# KDE Plasma 6 add-ons
 
-KDE Plasma's Application Launcher, plus **iPhone-style folders in Favourites**.
+Small add-ons for KDE Plasma 6. They are independent: install one, or both.
+
+| Add-on | What it does | After switching theme |
+|---|---|---|
+| [`launcher`](#launcher) | Application Launcher with iPhone-style folders, opening centred above the panel | Nothing to do, it follows the theme |
+| [`panel-line`](#panel-line) | Removes the hard dark line some themes draw along the panel | Run it again |
 
 <!-- Add a screenshot here: docs/screenshot.png -->
 
-## Features
+```bash
+git clone https://github.com/jackvandervall/plasma-launcher-folders.git
+cd plasma-launcher-folders
+./install.sh launcher --replace
+./install.sh panel-line
+```
+
+Everything is installed in your home folder; no root needed. Requires KDE Plasma 6 (developed and tested on
+Plasma 6.8), and Python 3 for `panel-line`.
+
+## launcher
+
+KDE Plasma's Application Launcher, plus **iPhone-style folders in Favourites**.
 
 - **Folders live in the Favourites grid** among your apps, and you can drag them anywhere, just like apps.
   A folder's icon shows the first nine apps inside it.
@@ -21,56 +38,80 @@ KDE Plasma's Application Launcher, plus **iPhone-style folders in Favourites**.
 - A folder disappears once its last app is taken out. You can also right-click a folder → **Delete Folder**;
   its apps stay in Favourites.
 
-Everything else works exactly like the normal Application Launcher.
+- **The highlight follows the mouse**: in Favourites and open folders it disappears when you leave an item.
+  If nothing is highlighted, the first key press shows where you are.
+- **A panel button that looks like an app icon**: same size, hover effect and open indicator as the icons
+  in the Task Manager, in whatever Plasma style you use.
+- **Opens centred over the panel, floating slightly above it.**
 
-## Install
+The last two can be turned off one by one: right-click the button → **Configure** → **In a panel**.
+Everything else works like the normal Application Launcher.
 
-Requires KDE Plasma 6 (developed and tested on Plasma 6.8).
+### Install
 
 ```bash
-git clone https://github.com/jackvandervall/plasma-launcher-folders.git
-cd plasma-launcher-folders
-./install.sh --replace
+./install.sh launcher --replace
 ```
 
 `--replace` swaps your panel's Application Launcher for this one **in place**, so your favourites and
 launcher settings are kept. It backs up your Plasma config first, and the panel briefly disappears while
 Plasma restarts.
 
-Prefer to do it by hand? Run `./install.sh`, then right-click your launcher → **Show Alternatives** →
+Prefer to do it by hand? Run `./install.sh launcher`, then right-click your launcher → **Show Alternatives** →
 **Application Launcher (with Folders)**. Your favourites then start fresh, because Plasma stores them
 per widget.
+
+Update with `git pull && ./install.sh launcher`.
 
 ### Go back to the stock launcher
 
 ```bash
-./install.sh --restore
-./install.sh --uninstall
+./install.sh launcher --restore
+./install.sh launcher --uninstall
 ```
 
-### Update
-
-```bash
-git pull && ./install.sh
-```
-
-## How it works
+### How it works
 
 - This is a copy of Plasma's own launcher (Kickoff, from `plasma-desktop` 6.8.2), so **Plasma updates
   never touch it, and it doesn't receive KDE's launcher fixes either**. A large future Plasma release
-  could break it. If that happens, `./install.sh --restore` gives you the stock launcher back.
+  could break it. If that happens, `./install.sh launcher --restore` gives you the stock launcher back.
 - Folders are stored in the widget's settings as JSON (`favoriteFolders`). Apps in a folder stay
   normal favourites, kept next to each other in the favourites order; the folder is shown in place of
   its first app.
-- The folder code lives in `contents/ui/`: `FolderStore.qml`, `FavoritesProxy.qml`, `FolderPreview.qml`,
+- The folder code lives in `launcher/contents/ui/`: `FolderStore.qml`, `FavoritesProxy.qml`, `FolderPreview.qml`,
   `FolderOverlay.qml` and `FavoritesDragDispatcher.qml`, plus small changes to upstream files
   (`ApplicationsPage.qml`, `BasePage.qml`, `FullRepresentation.qml`, `AbstractKickoffItemDelegate.qml`,
-  `KickoffGridDelegate.qml`, `KickoffListDelegate.qml`, `ActionMenu.qml`, `main.qml`,
-  `contents/config/main.xml`).
+  `KickoffGridDelegate.qml`, `KickoffListDelegate.qml`, `ActionMenu.qml`, `KickoffGridView.qml`,
+  `KickoffListView.qml`, `ConfigGeneral.qml`, `main.qml`, `launcher/contents/config/main.xml`).
+- The popup window belongs to Plasma, not to the widget. `main.qml` adjusts its position and gap from inside
+  the widget; if a future Plasma changes that window, the launcher simply opens in the normal place.
+
+## panel-line
+
+Some Plasma styles, such as WhiteSur dark, draw a solid dark line along the edge of the panel, which stands
+out on a translucent panel. This hides it in **whatever style is active**:
+
+```bash
+./install.sh panel-line
+```
+
+It never changes the theme itself. It makes a copy called `<style>-no-panel-line`, hides the line there and
+switches to the copy. If the style has no dark line, it says so and changes nothing. **Run it again after you
+switch to another theme or update the current one.**
+
+```bash
+./install.sh panel-line --dry-run    # only report what would be hidden
+./install.sh panel-line --all        # also hide faint and light lines
+./install.sh panel-line --popups     # also fix the edge of popups
+./install.sh panel-line --restore    # back to the original style
+```
+
+It looks for a very thin strip drawn on top of the panel's background, so it should work with most styles,
+but a theme that draws its line in another way may not be recognised.
 
 ## Credits and license
 
-Based on **Kickoff**, the KDE Plasma Application Launcher, by Martin Gräßlin, Mikel Johnson, Noah Davis,
+The launcher is based on **Kickoff**, the KDE Plasma Application Launcher, by Martin Gräßlin, Mikel Johnson, Noah Davis,
 Eike Hein, Nate Graham and the other KDE contributors
 ([source](https://invent.kde.org/plasma/plasma-desktop/-/tree/master/applets/kickoff)).
 This is an independent project and is not affiliated with or endorsed by KDE.

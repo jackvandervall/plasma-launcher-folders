@@ -192,6 +192,45 @@ PlasmoidItem {
 
     Plasmoid.icon: Plasmoid.configuration.icon
 
+    //BEGIN Task-style button and centred, floating popup
+    readonly property bool taskStyleButton: inPanel && Plasmoid.configuration.taskStyleButton
+
+    // Use the full panel thickness, like the Task Manager does
+    Plasmoid.constraintHints: taskStyleButton ? Plasmoid.CanFillArea : Plasmoid.NoHint
+
+    // The popup window and the open-button highlight belong to Plasma's CompactApplet,
+    // so they are adjusted from here; turning an option off restores Plasma's own values.
+    readonly property var popupWindow: inPanel ? (fullRepresentationItem?.Window.window ?? null) : null
+    readonly property bool canAdjustPopup: popupWindow !== null && popupWindow.objectName === "popupWindow"
+    readonly property Item panelItem: compactRepresentationItem?.Window.window?.contentItem ?? null
+    readonly property Item compactApplet: {
+        let item = compactRepresentationItem
+        while (item && item.objectName !== "org.kde.desktop-CompactApplet") {
+            item = item.parent
+        }
+        return item ?? null
+    }
+
+    Binding {
+        target: kickoff.popupWindow
+        property: "margin"
+        value: Kirigami.Units.largeSpacing
+        when: kickoff.canAdjustPopup && Plasmoid.configuration.floatingPopup
+    }
+    Binding {
+        target: kickoff.popupWindow
+        property: "visualParent"
+        value: kickoff.panelItem // centred over the panel instead of over the button
+        when: kickoff.canAdjustPopup && kickoff.panelItem !== null && Plasmoid.configuration.centerPopup
+    }
+    Binding {
+        target: kickoff.compactApplet?.expandedFeedback ?? null
+        property: "visible"
+        value: false
+        when: kickoff.taskStyleButton && (kickoff.compactApplet?.expandedFeedback ?? null) !== null
+    }
+    //END
+
     preferredRepresentation: compactRepresentation
 
     fullRepresentation: FullRepresentation { focus: true }
@@ -212,6 +251,23 @@ PlasmoidItem {
 
         readonly property int iconSize: Kirigami.Units.iconSizes.large
 
+        readonly property bool taskStyle: kickoff.taskStyleButton
+        readonly property bool highlighted: containsMouse || compactDragArea.containsDrag
+
+        // same lookup as the Task Manager: "south-hover" if the theme has it, else "hover"
+        function taskPrefix(state: string): var {
+            switch (Plasmoid.location) {
+            case PlasmaCore.Types.LeftEdge:
+                return ["west-" + state, state]
+            case PlasmaCore.Types.TopEdge:
+                return ["north-" + state, state]
+            case PlasmaCore.Types.RightEdge:
+                return ["east-" + state, state]
+            default:
+                return ["south-" + state, state]
+            }
+        }
+
         readonly property var sizing: {
             const displayedIcon = imageFallback.visible ? imageFallback : (buttonIcon.valid ? buttonIcon : buttonIconFallback);
 
@@ -225,6 +281,21 @@ PlasmoidItem {
             const impHeight = displayedIcon.height > 0 ? displayedIcon.height : iconSize
 
             // at least square, but can be wider/taller
+            if (taskStyle) {
+                // same cell size as an icon-only task
+                if (kickoff.vertical) {
+                    return {
+                        preferredWidth: iconSize,
+                        preferredHeight: width + taskMargins.margins.top + taskMargins.margins.bottom
+                    };
+                }
+                return {
+                    preferredWidth: shouldHaveLabel
+                        ? impWidth + taskMargins.margins.left + taskMargins.margins.right
+                        : height + taskMargins.margins.left + taskMargins.margins.right,
+                    preferredHeight: iconSize
+                };
+            }
             if (kickoff.inPanel) {
                 if (kickoff.vertical) {
                     return {
@@ -281,9 +352,29 @@ PlasmoidItem {
             onTriggered: kickoff.expanded = true
         }
 
+        KSvg.FrameSvgItem {
+            id: taskMargins
+            visible: false
+            imagePath: "widgets/tasks"
+            prefix: compactRoot.taskPrefix("normal")
+        }
+
+        KSvg.FrameSvgItem {
+            anchors.fill: parent
+            visible: compactRoot.taskStyle && (kickoff.expanded || compactRoot.highlighted)
+            imagePath: "widgets/tasks"
+            prefix: compactRoot.taskPrefix(kickoff.expanded ? "focus" : "hover")
+        }
+
         RowLayout {
             id: iconLabelRow
-            anchors.fill: parent
+            anchors {
+                fill: parent
+                leftMargin: compactRoot.taskStyle ? taskMargins.margins.left : 0
+                rightMargin: compactRoot.taskStyle ? taskMargins.margins.right : 0
+                topMargin: compactRoot.taskStyle ? taskMargins.margins.top : 0
+                bottomMargin: compactRoot.taskStyle ? taskMargins.margins.bottom : 0
+            }
             spacing: 0
 
             Kirigami.Icon {

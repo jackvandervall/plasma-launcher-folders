@@ -39,6 +39,9 @@ KCM.SimpleKCM {
     property alias cfg_compactMode: compactModeCheckbox.checked
     property alias cfg_highlightNewlyInstalledApps: highlightNewlyInstalledAppsCheckbox.checked
     property alias cfg_switchCategoryOnHover: switchCategoryOnHoverCheckbox.checked
+    property alias cfg_taskStyleButton: taskStyleButtonCheckbox.checked
+    property alias cfg_centerPopup: centerPopupCheckbox.checked
+    property alias cfg_floatingPopup: floatingPopupCheckbox.checked
 
     Kirigami.FormLayout {
         QQC2.Button {
@@ -145,6 +148,26 @@ KCM.SimpleKCM {
             text: i18nc("@info", "A text label cannot be set when the Panel is vertical.")
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
+        }
+
+        Item {
+            Kirigami.FormData.isSection: true
+        }
+
+        QQC2.CheckBox {
+            id: taskStyleButtonCheckbox
+            Kirigami.FormData.label: i18nc("@title:group prefix for checkbox group", "In a panel:")
+            text: i18nc("@option:check", "Make the button look like a Task Manager icon")
+        }
+
+        QQC2.CheckBox {
+            id: centerPopupCheckbox
+            text: i18nc("@option:check", "Open centered over the panel")
+        }
+
+        QQC2.CheckBox {
+            id: floatingPopupCheckbox
+            text: i18nc("@option:check", "Float slightly off the panel")
         }
 
         Item {
