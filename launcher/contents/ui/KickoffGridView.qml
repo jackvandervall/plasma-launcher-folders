@@ -83,9 +83,10 @@ EmptyPage {
         }
         property bool movedWithKeyboard: false
         property bool movedWithWheel: false
-        // Favourites (top level and open folders): highlight an item only while it is hovered
+        // Favourites (top level and open folders), and apps in the clean layout: highlight an item only while it is hovered
         // or navigated to with the keyboard, instead of leaving it on the last one
         readonly property bool transientHighlight: model?.isFavoritesProxy === true
+            || (kickoff.cleanLayout && ["applicationsGridView", "applicationsListView"].includes(root.objectName))
         property bool keyboardHighlight: false
 
         // NOTE: parent is the contentItem that Control subclasses automatically
@@ -121,7 +122,7 @@ EmptyPage {
 
 
         implicitWidth: {
-            let w = view.cellWidth * kickoff.minimumGridRowCount + leftMargin + rightMargin
+            let w = view.cellWidth * kickoff.gridColumnCount + leftMargin + rightMargin
             if (kickoff.mayHaveGridWithScrollBar) {
                 w += verticalScrollBar.implicitWidth
             }

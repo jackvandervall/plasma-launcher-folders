@@ -43,9 +43,14 @@ PlasmoidItem {
     ].includes(Plasmoid.location)
     readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
 
+    // Clean layout: no sidebar; see PageBar.qml
+    readonly property bool cleanLayout: Plasmoid.configuration.cleanLayout
+    readonly property real pagePadding: Math.round(Kirigami.Units.gridUnit * 1.5)
+    readonly property int gridColumnCount: !cleanLayout ? minimumGridRowCount : (minimumGridRowCount < 4 ? 4 : 6)
+
     // Used to prevent the width from changing frequently when the scrollbar appears or disappears
     readonly property bool mayHaveGridWithScrollBar: Plasmoid.configuration.applicationsDisplay === 0
-        || (Plasmoid.configuration.favoritesDisplay === 0 && kickoff.rootModel.favoritesModel.count > minimumGridRowCount * minimumGridRowCount)
+        || (Plasmoid.configuration.favoritesDisplay === 0 && kickoff.rootModel.favoritesModel.count > gridColumnCount * minimumGridRowCount)
 
     //BEGIN Models
     readonly property Kicker.RootModel rootModel: Kicker.RootModel {
@@ -134,11 +139,11 @@ PlasmoidItem {
 
     // True when central pane (and header) LayoutMirroring diverges from global
     // LayoutMirroring, in order to achieve the desired sidebar position
-    readonly property bool paneSwap: Plasmoid.configuration.paneSwap
+    readonly property bool paneSwap: !cleanLayout && Plasmoid.configuration.paneSwap
     readonly property bool sideBarOnRight: (Application.layoutDirection == Qt.RightToLeft) != paneSwap
     // References to items according to their focus chain order
-    readonly property Item firstHeaderItem: header ? (paneSwap ? header.pinButton : header.avatar) : null
-    readonly property Item lastHeaderItem: header ? (paneSwap ? header.avatar : header.pinButton) : null
+    readonly property Item firstHeaderItem: header ? (cleanLayout ? searchField : paneSwap ? header.pinButton : header.avatar) : null
+    readonly property Item lastHeaderItem: header ? (cleanLayout ? searchField : paneSwap ? header.avatar : header.pinButton) : null
     readonly property Item firstCentralPane: paneSwap ? contentArea : sideBar
     readonly property Item lastCentralPane: paneSwap ? sideBar : contentArea
 
@@ -252,6 +257,29 @@ PlasmoidItem {
         readonly property int iconSize: Kirigami.Units.iconSizes.large
 
         readonly property bool taskStyle: kickoff.taskStyleButton
+        // When the button is the first thing on the panel, move it into the corner: use the
+        // panel's own padding, minus the gap there is between icons. (Clicks in the corner
+        // itself already reach the button, Plasma takes care of that.)
+        property real edgeShift: 0
+        function updateEdgeShift(): void {
+            const hints = Plasmoid.containmentDisplayHints
+            const x = mapToItem(null, 0, 0).x
+            const applies = taskStyle && !kickoff.vertical && !mirroredLayout && !shouldHaveLabel
+                && !(hints & PlasmaCore.Types.ContainmentPrefersFloatingApplets)
+                && x > 0 && x <= Kirigami.Units.gridUnit
+            edgeShift = applies ? Math.max(0, Math.round(x - Kirigami.Units.smallSpacing / 2)) : 0
+        }
+        readonly property bool mirroredLayout: Application.layoutDirection === Qt.RightToLeft
+        onTaskStyleChanged: Qt.callLater(updateEdgeShift)
+        onHeightChanged: Qt.callLater(updateEdgeShift)
+        onEntered: updateEdgeShift()
+        Timer {
+            // once the panel has laid out its widgets
+            interval: 500
+            running: true
+            onTriggered: compactRoot.updateEdgeShift()
+        }
+
         readonly property bool highlighted: containsMouse || compactDragArea.containsDrag
 
         // same lookup as the Task Manager: "south-hover" if the theme has it, else "hover"
@@ -292,7 +320,7 @@ PlasmoidItem {
                 return {
                     preferredWidth: shouldHaveLabel
                         ? impWidth + taskMargins.margins.left + taskMargins.margins.right
-                        : height + taskMargins.margins.left + taskMargins.margins.right,
+                        : height + taskMargins.margins.left + taskMargins.margins.right - edgeShift,
                     preferredHeight: iconSize
                 };
             }
@@ -361,6 +389,7 @@ PlasmoidItem {
 
         KSvg.FrameSvgItem {
             anchors.fill: parent
+            anchors.leftMargin: -compactRoot.edgeShift
             visible: compactRoot.taskStyle && (kickoff.expanded || compactRoot.highlighted)
             imagePath: "widgets/tasks"
             prefix: compactRoot.taskPrefix(kickoff.expanded ? "focus" : "hover")
@@ -370,7 +399,7 @@ PlasmoidItem {
             id: iconLabelRow
             anchors {
                 fill: parent
-                leftMargin: compactRoot.taskStyle ? taskMargins.margins.left : 0
+                leftMargin: compactRoot.taskStyle ? taskMargins.margins.left - compactRoot.edgeShift : 0
                 rightMargin: compactRoot.taskStyle ? taskMargins.margins.right : 0
                 topMargin: compactRoot.taskStyle ? taskMargins.margins.top : 0
                 bottomMargin: compactRoot.taskStyle ? taskMargins.margins.bottom : 0

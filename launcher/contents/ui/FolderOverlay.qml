@@ -127,6 +127,8 @@ FocusScope {
     MultiEffect {
         anchors.fill: parent
         visible: overlay.visible && !!overlay.blurSource
+        // clean layout: fade the blurred apps instead of dimming, which would show a hard edge
+        opacity: kickoff.cleanLayout ? 1 - 0.5 * overlay.progress : 1
         source: ShaderEffectSource {
             sourceItem: overlay.blurSource
             live: overlay.visible
@@ -143,6 +145,7 @@ FocusScope {
     Rectangle {
         anchors.fill: parent
         color: "black"
+        visible: !kickoff.cleanLayout
         opacity: (overlay.takeoutHint ? 0.12 : 0.28) * overlay.progress
         Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
     }

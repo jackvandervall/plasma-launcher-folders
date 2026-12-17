@@ -37,8 +37,10 @@ RowLayout {
             configuredImplicitWidth_TextBesideIcon += overflowMenuButtonTextBesideIcon.implicitWidth + spacing;
         }
 
-        const collapseActionButtons = configuredImplicitWidth_IconOnly > maximumWidth;
-        const collapseOverflowMenuButton = !collapseActionButtons && configuredImplicitWidth_TextBesideIcon > maximumWidth;
+        // Clean layout: everything behind one power button
+        const clean = kickoff.cleanLayout;
+        const collapseActionButtons = clean || configuredImplicitWidth_IconOnly > maximumWidth;
+        const collapseOverflowMenuButton = clean || (!collapseActionButtons && configuredImplicitWidth_TextBesideIcon > maximumWidth);
 
         // Can't rely on the transient Item::visible property
         const overflowMenuButtonIsVisible = collapseActionButtons || !allActionsArePrimary;
@@ -100,6 +102,7 @@ RowLayout {
 
     RowLayout {
         id: buttonsRepeaterRow
+        visible: !kickoff.cleanLayout
         // HACK Can't use `visible` property, as the layout needs to be
         // visible to be able to update its implicit size, which in turn is
         // be used to set collapseActionButtons.
@@ -167,8 +170,8 @@ RowLayout {
         Accessible.role: Accessible.ButtonMenu
         icon.width: Kirigami.Units.iconSizes.smallMedium
         icon.height: Kirigami.Units.iconSizes.smallMedium
-        icon.name: ["system-log-out", "system-shutdown", "view-more-symbolic", "view-more-symbolic"][Plasmoid.configuration.primaryActions]
-        text: [i18nc("@title:menu menubutton","Session"), i18nc("@title:menu menubutton", "Power"), i18nc("@title:menu menubutton", "More"), i18nc("@title:menu menubutton", "Session and Power")][Plasmoid.configuration.primaryActions]
+        icon.name: kickoff.cleanLayout ? "system-shutdown-symbolic" : ["system-log-out", "system-shutdown", "view-more-symbolic", "view-more-symbolic"][Plasmoid.configuration.primaryActions]
+        text: kickoff.cleanLayout ? i18nc("@title:menu menubutton", "Session and Power") : [i18nc("@title:menu menubutton","Session"), i18nc("@title:menu menubutton", "Power"), i18nc("@title:menu menubutton", "More"), i18nc("@title:menu menubutton", "Session and Power")][Plasmoid.configuration.primaryActions]
         // Make it look pressed while the menu is open
         down: contextMenu.status === PlasmaExtras.Menu.Open || pressed
         Keys.onTabPressed: event => {
@@ -184,10 +187,13 @@ RowLayout {
                 nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
             }
         }
-        onPressed: {
+        function openMenu(): void {
             contextMenu.visualParent = this;
             contextMenu.openRelative();
         }
+        onPressed: openMenu()
+        Keys.onEnterPressed: openMenu()
+        Keys.onReturnPressed: openMenu()
     }
 
     OverflowMenuButton {

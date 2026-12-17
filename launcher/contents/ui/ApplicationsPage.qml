@@ -101,6 +101,20 @@ BasePage {
         }
     }
 
+    pageBarComponent: PageBar {
+        sideBar: root.sideBarItem
+    }
+
+    // Clean layout: Esc goes back to Favourites first
+    Keys.onEscapePressed: event => {
+        if (root.clean && root.sideBarItem.currentIndex > 0) {
+            root.sideBarItem.currentIndex = 0
+            kickoff.searchField.forceActiveFocus(Qt.OtherFocusReason)
+        } else {
+            event.accepted = false
+        }
+    }
+
     contentAreaComponent: VerticalStackView {
         id: stackView
 
@@ -143,8 +157,10 @@ BasePage {
         readonly property string preferredAllAppsViewObjectName: Plasmoid.configuration.applicationsDisplay === 0 ? "listOfGridsView" : "applicationsListView"
         readonly property Component preferredAllAppsViewComponent: Plasmoid.configuration.applicationsDisplay === 0 ? listOfGridsViewComponent : applicationsListViewComponent
 
-        readonly property string preferredAppsViewObjectName: Plasmoid.configuration.applicationsDisplay === 0 ? "applicationsGridView" : "applicationsListView"
-        readonly property Component preferredAppsViewComponent: Plasmoid.configuration.applicationsDisplay === 0 ? applicationsGridViewComponent : applicationsListViewComponent
+        // In the clean layout, a category looks like Favourites
+        readonly property bool appsInGrid: root.clean || Plasmoid.configuration.applicationsDisplay === 0
+        readonly property string preferredAppsViewObjectName: appsInGrid ? "applicationsGridView" : "applicationsListView"
+        readonly property Component preferredAppsViewComponent: appsInGrid ? applicationsGridViewComponent : applicationsListViewComponent
         // NOTE: The 0 index modelForRow isn't supposed to be used. That's just how it works.
         // But to trigger model data update, set initial value to 0
         property int appsModelRow: 0
@@ -324,12 +340,12 @@ BasePage {
     // iPhone-style open folder, over the Favourites area only (sidebar stays usable)
     FolderOverlay {
         id: folderOverlay
-        x: root.contentAreaLoader.x
-        y: root.contentAreaLoader.y
-        width: root.contentAreaLoader.width
-        height: root.contentAreaLoader.height
+        x: root.contentPane.x
+        y: root.contentPane.y
+        width: root.contentPane.width
+        height: root.contentPane.height
         z: 50
-        blurSource: root.contentAreaLoader
+        blurSource: root.contentPane
         Component.onCompleted: kickoff.folderOverlay = folderOverlay
     }
 
@@ -339,7 +355,7 @@ BasePage {
     Binding {
         target: kickoff
         property: "sideBar"
-        value: root.sideBarItem
+        value: root.clean ? root.pageBar : root.sideBarItem
         when: root.T.StackView.status === T.StackView.Active && root.visible
         restoreMode: Binding.RestoreBinding
     }

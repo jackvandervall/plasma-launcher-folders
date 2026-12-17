@@ -29,9 +29,19 @@ PlasmaExtras.PlasmoidHeading {
     property Item avatar: avatar
     property real preferredNameAndIconWidth: 0
 
+    readonly property bool clean: kickoff.cleanLayout
+    readonly property real sidePadding: clean ? kickoff.pagePadding : kickoff.backgroundMetrics.leftPadding
+
     contentHeight: layoutContainer.height
-        + kickoff.backgroundMetrics.topPadding
-        + kickoff.backgroundMetrics.bottomPadding
+        + (clean ? kickoff.pagePadding * 2 - Kirigami.Units.largeSpacing
+                 : kickoff.backgroundMetrics.topPadding + kickoff.backgroundMetrics.bottomPadding)
+
+    Binding {
+        target: root.background
+        property: "visible"
+        value: false
+        when: root.clean && root.background !== null
+    }
 
     KCoreAddons.KUser {
         id: kuser
@@ -56,13 +66,14 @@ PlasmaExtras.PlasmoidHeading {
         Item {
             id: layoutContainer
 
-            height: Math.max(searchField.implicitHeight, configureButton.implicitHeight)
+            height: root.clean ? Math.max(searchField.implicitHeight, Kirigami.Units.gridUnit * 2)
+                               : Math.max(searchField.implicitHeight, configureButton.implicitHeight)
             anchors {
                 verticalCenter: parent.verticalCenter
                 left: parent.left
-                leftMargin: kickoff.backgroundMetrics.leftPadding
+                leftMargin: root.sidePadding
                 right: parent.right
-                rightMargin: kickoff.backgroundMetrics.rightPadding
+                rightMargin: root.clean ? root.sidePadding : kickoff.backgroundMetrics.rightPadding
             }
 
             Keys.forwardTo: searchField.activeFocus ? null : searchField
@@ -73,7 +84,8 @@ PlasmaExtras.PlasmoidHeading {
                 anchors.left: parent.left
                 LayoutMirroring.enabled: kickoff.sideBarOnRight
                 height: parent.height
-                width: root.preferredNameAndIconWidth - layoutContainer.anchors.leftMargin
+                visible: !root.clean
+                width: root.clean ? 0 : root.preferredNameAndIconWidth - layoutContainer.anchors.leftMargin
 
                 KirigamiComponents.AvatarButton {
                     id: avatar
@@ -188,7 +200,8 @@ PlasmaExtras.PlasmoidHeading {
                     id: searchField
                     Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
                     Layout.fillWidth: true
-                    Layout.leftMargin: kickoff.backgroundMetrics.leftPadding
+                    Layout.fillHeight: root.clean
+                    Layout.leftMargin: root.clean ? 0 : kickoff.backgroundMetrics.leftPadding
                     focus: true
 
                     Binding {
@@ -222,19 +235,27 @@ PlasmaExtras.PlasmoidHeading {
                     }
 
                     Keys.onTabPressed: event => {
+                        if (root.clean) {
+                            (kickoff.sideBar ?? kickoff.contentArea).forceActiveFocus(Qt.TabFocusReason)
+                            return
+                        }
                         tabSetFocus(event, nextItemInFocusChain(false));
                     }
                     Keys.onBacktabPressed: event => {
+                        if (root.clean) {
+                            kickoff.footer.leaveButtons.nextItemInFocusChain().forceActiveFocus(Qt.BacktabFocusReason)
+                            return
+                        }
                         tabSetFocus(event, nextItemInFocusChain());
                     }
                     Keys.onLeftPressed: event => {
-                        if (activeFocus) {
+                        if (activeFocus && !root.clean) {
                             (sideBarOnRight ? configureButton : avatar).forceActiveFocus(
                                 Application.layoutDirection === Qt.RightToLeft ? Qt.TabFocusReason : Qt.BacktabFocusReason)
                         }
                     }
                     Keys.onRightPressed: event => {
-                        if (activeFocus) {
+                        if (activeFocus && !root.clean) {
                             (sideBarOnRight ? avatar : configureButton).forceActiveFocus(
                                 Application.layoutDirection === Qt.RightToLeft ? Qt.BacktabFocusReason : Qt.TabFocusReason)
                         }
@@ -244,7 +265,7 @@ PlasmaExtras.PlasmoidHeading {
                 PC3.ToolButton {
                     id: configureButton
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                    visible: Plasmoid.internalAction("configure").enabled
+                    visible: !root.clean && Plasmoid.internalAction("configure").enabled
                     icon.name: "configure"
                     text: Plasmoid.internalAction("configure").text
                     display: PC3.ToolButton.IconOnly
@@ -270,6 +291,7 @@ PlasmaExtras.PlasmoidHeading {
                 }
                 PC3.ToolButton {
                     id: pinButton
+                    visible: !root.clean
                     checkable: true
                     checked: Plasmoid.configuration.pin
                     icon.name: "window-pin"
@@ -281,7 +303,7 @@ PlasmaExtras.PlasmoidHeading {
                     Binding {
                         target: kickoff
                         property: "hideOnWindowDeactivate"
-                        value: !Plasmoid.configuration.pin
+                        value: root.clean || !Plasmoid.configuration.pin
                         // there should be no other bindings, so don't waste resources
                         restoreMode: Binding.RestoreNone
                     }

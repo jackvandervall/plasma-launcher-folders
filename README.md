@@ -16,12 +16,34 @@ cd plasma-launcher-folders
 ./install.sh panel-line
 ```
 
-Everything is installed in your home folder; no root needed. Requires KDE Plasma 6 (developed and tested on
-Plasma 6.8), and Python 3 for `panel-line`.
+Everything is installed in your home folder; no root needed. `panel-line` needs Python 3.
+
+### Will it work for me?
+
+- **Plasma 6.8**: yes, this is what it is made for and tested on (Wayland, panel at the bottom).
+- **Older Plasma 6**: untested. The launcher is a copy of the one from Plasma 6.8, so it may not load on older
+  versions. `./install.sh launcher --restore` brings the stock launcher back.
+- **Plasma 5**: no.
+- **Any distribution and theme**: it only uses parts that come with the Plasma desktop, and follows your colours,
+  icons and Plasma style.
+- **Panels at the side or top, X11, and right-to-left languages**: should work, but are untested.
+- A few new labels, such as "Back", are only in English. The rest uses Plasma's own translations where it has them.
 
 ## launcher
 
-KDE Plasma's Application Launcher, plus **iPhone-style folders in Favourites**.
+KDE Plasma's Application Launcher in a **clean, calm layout**, plus **iPhone-style folders in Favourites**.
+
+### Layout
+
+- **Search** at the top, your **Favourites** and folders below it. No recommendations.
+- **All Applications** opens the full list, with the categories in a row above it. **Back** or Esc returns
+  to Favourites.
+- **One power button** at the bottom holds Sleep, Restart, Shut Down, Lock, Log Out and the rest.
+
+The Places tab, the pin button and resizing the window are not in this layout. Prefer the original one, with
+the sidebar? Right-click the button → **Configure** → **Layout** → **Classic**.
+
+### Folders
 
 - **Folders live in the Favourites grid** among your apps, and you can drag them anywhere, just like apps.
   A folder's icon shows the first nine apps inside it.
@@ -38,10 +60,13 @@ KDE Plasma's Application Launcher, plus **iPhone-style folders in Favourites**.
 - A folder disappears once its last app is taken out. You can also right-click a folder → **Delete Folder**;
   its apps stay in Favourites.
 
+### Details
+
 - **The highlight follows the mouse**: in Favourites and open folders it disappears when you leave an item.
   If nothing is highlighted, the first key press shows where you are.
 - **A panel button that looks like an app icon**: same size, hover effect and open indicator as the icons
-  in the Task Manager, in whatever Plasma style you use.
+  in the Task Manager, in whatever Plasma style you use. If it is the first thing on the panel, it sits
+  right in the corner. Its icon is your icon theme's All Applications icon, unless you choose another.
 - **Opens centred over the panel, floating slightly above it.**
 
 The last two can be turned off one by one: right-click the button → **Configure** → **In a panel**.
@@ -83,6 +108,8 @@ Update with `git pull && ./install.sh launcher`.
   (`ApplicationsPage.qml`, `BasePage.qml`, `FullRepresentation.qml`, `AbstractKickoffItemDelegate.qml`,
   `KickoffGridDelegate.qml`, `KickoffListDelegate.qml`, `ActionMenu.qml`, `KickoffGridView.qml`,
   `KickoffListView.qml`, `ConfigGeneral.qml`, `main.qml`, `launcher/contents/config/main.xml`).
+- The clean layout is `PageBar.qml` and `PillButton.qml`, plus changes to `BasePage.qml`, `Header.qml`,
+  `Footer.qml` and `LeaveButtons.qml`.
 - The popup window belongs to Plasma, not to the widget. `main.qml` adjusts its position and gap from inside
   the widget; if a future Plasma changes that window, the launcher simply opens in the normal place.
 

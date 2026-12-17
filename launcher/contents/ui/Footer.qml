@@ -12,6 +12,10 @@ import org.kde.ksvg as KSvg
 import org.kde.plasma.components as PC3
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.kirigami as Kirigami
+import org.kde.kirigamiaddons.components as KirigamiComponents
+import org.kde.coreaddons as KCoreAddons
+import org.kde.kcmutils as KCM
+import org.kde.config as KConfig
 
 PlasmaExtras.PlasmoidHeading {
     id: root
@@ -20,14 +24,16 @@ PlasmaExtras.PlasmoidHeading {
     property real preferredTabBarWidth: 0
     readonly property alias leaveButtons: leaveButtons
 
-    contentWidth: tabBar.implicitWidth + spacing
+    readonly property bool clean: kickoff.cleanLayout
+
+    contentWidth: clean ? 0 : tabBar.implicitWidth + spacing
     contentHeight: leaveButtons.implicitHeight
 
     // We use an increased vertical padding to improve touch usability
-    leftPadding: kickoff.backgroundMetrics.leftPadding
-    rightPadding: kickoff.backgroundMetrics.rightPadding
-    topPadding: Kirigami.Units.smallSpacing * 2
-    bottomPadding: Kirigami.Units.smallSpacing * 2
+    leftPadding: clean ? kickoff.pagePadding + Kirigami.Units.gridUnit : kickoff.backgroundMetrics.leftPadding
+    rightPadding: clean ? kickoff.pagePadding + Kirigami.Units.largeSpacing : kickoff.backgroundMetrics.rightPadding
+    topPadding: clean ? Kirigami.Units.largeSpacing : Kirigami.Units.smallSpacing * 2
+    bottomPadding: topPadding
 
     topInset: 0
     leftInset: 0
@@ -37,8 +43,47 @@ PlasmaExtras.PlasmoidHeading {
     spacing: kickoff.backgroundMetrics.spacing
     position: PC3.ToolBar.Footer
 
+    // Clean layout: who is logged in, on the left
+    Loader {
+        active: root.clean
+        anchors {
+            top: parent.top
+            left: parent.left
+            bottom: parent.bottom
+        }
+        sourceComponent: Row {
+            spacing: Kirigami.Units.largeSpacing
+
+            KCoreAddons.KUser {
+                id: kuser
+            }
+            KirigamiComponents.AvatarButton {
+                height: parent.height
+                width: height
+                visible: KConfig.KAuthorized.authorizeControlModule("kcm_users")
+                text: i18nc("@action:button icon-only, for tooltip/Accessible", "Open user settings")
+                name: kuser.fullName
+                cache: false
+                source: kuser.faceIconUrl
+                onClicked: KCM.KCMLauncher.openSystemSettings("kcm_users")
+                Keys.onUpPressed: event => kickoff.contentArea.forceActiveFocus(Qt.BacktabFocusReason)
+                Keys.onRightPressed: event => leaveButtons.nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
+            }
+            PC3.Label {
+                height: parent.height
+                verticalAlignment: Text.AlignVCenter
+                text: kuser.fullName || kuser.loginName
+                textFormat: Text.PlainText
+            }
+        }
+    }
+
     PC3.TabBar {
         id: tabBar
+
+        visible: !root.clean
+        readonly property bool clean: root.clean
+        onCleanChanged: currentIndex = 0 // Places is not part of the clean layout
 
         property real tabWidth: Math.max(applicationsTab.implicitWidth, placesTab.implicitWidth)
 
@@ -158,7 +203,7 @@ PlasmaExtras.PlasmoidHeading {
         }
 
         // available width for leaveButtons
-        maximumWidth: root.availableWidth - tabBar.width - root.spacing
+        maximumWidth: root.availableWidth - (root.clean ? 0 : tabBar.width) - root.spacing
 
         Keys.onUpPressed: event => {
             kickoff.lastCentralPane.forceActiveFocus(Qt.BacktabFocusReason);
@@ -183,6 +228,7 @@ PlasmaExtras.PlasmoidHeading {
         anchors.left: parent.left
         height: root.height
         width: tabBar.width
+        visible: !root.clean
         z: 1 // Has to be above contentItem to receive mouse wheel events
         WheelHandler {
             id: tabScrollHandler
@@ -205,6 +251,7 @@ PlasmaExtras.PlasmoidHeading {
     }
 
     Shortcut {
+        enabled: !root.clean
         sequences: ["Ctrl+Tab", "Ctrl+Shift+Tab", StandardKey.NextChild, StandardKey.PreviousChild]
         onActivated: {
             tabBar.currentIndex = (tabBar.currentIndex === 0) ? 1 : 0;

@@ -26,6 +26,8 @@ ListOfGridsViewDelegate 1.0 ListOfGridsViewDelegate.qml
 ListOfGridsView 1.0 ListOfGridsView.qml
 main 1.0 main.qml
 NormalPage 1.0 NormalPage.qml
+PageBar 1.0 PageBar.qml
+PillButton 1.0 PillButton.qml
 PlacesPage 1.0 PlacesPage.qml
 SectionView 1.0 SectionView.qml
 VerticalStackView 1.0 VerticalStackView.qml

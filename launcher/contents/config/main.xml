@@ -7,7 +7,7 @@
     <group name="General">
         <entry name="icon" type="String">
             <label>The name of the icon used in the compact representation (e.g. on a small panel).</label>
-            <default>start-here-kde-symbolic</default>
+            <default>applications-all-symbolic</default>
         </entry>
         <entry name="menuLabel" type="string">
             <label>Text label for the Panel button</label>
@@ -71,6 +71,10 @@
         </entry>
         <entry name="highlightNewlyInstalledApps" type="Bool">
             <label>Whether to highlight newly-installed applications</label>
+            <default>true</default>
+        </entry>
+        <entry name="cleanLayout" type="Bool">
+            <label>Whether to use the clean layout: search, favourites, and one button each for all applications and power</label>
             <default>true</default>
         </entry>
         <entry name="taskStyleButton" type="Bool">

@@ -37,8 +37,11 @@ EmptyPage {
         const contentAreaItem = basePage.contentAreaItem as Item
 
         return root.calculateTotalHeightForContentHeight(
-            normalPage.calculateTotalHeightForContentHeight(contentAreaItem.implicitHeight))
+            normalPage.calculateTotalHeightForContentHeight(basePage.pageBarBaseHeight + contentAreaItem.implicitHeight))
     }
+    // The clean layout has one size; the classic one can be resized
+    Layout.maximumWidth: kickoff.cleanLayout ? implicitWidth : Infinity
+    Layout.maximumHeight: kickoff.cleanLayout ? Math.max(implicitHeight, Layout.minimumHeight) : Infinity
 
     property alias normalPage: normalPage
     property bool blockingHoverFocus: true
@@ -102,6 +105,8 @@ EmptyPage {
                 id: searchView
                 objectName: "searchView"
                 mainContentView: true
+                view.leftMargin: kickoff.cleanLayout ? kickoff.pagePadding : kickoff.backgroundMetrics.leftPadding
+                view.rightMargin: kickoff.cleanLayout ? kickoff.pagePadding : kickoff.backgroundMetrics.rightPadding
                 // Forces the function be re-run every time runnerModel.count changes.
                 // This is absolutely necessary to make the search view work reliably.
                 model: kickoff.runnerModel.count ? kickoff.runnerModel.modelForRow(0) : null

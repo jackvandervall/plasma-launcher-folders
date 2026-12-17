@@ -13,6 +13,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
+import org.kde.kirigami as Kirigami
 import org.kde.ksvg as KSvg
 import org.kde.plasma.plasmoid
 import org.kde.plasma.workspace.trianglemousefilter
@@ -38,8 +39,18 @@ FocusScope {
     property alias implicitSideBarWidth: sideBarLoader.implicitWidth
     property alias implicitSideBarHeight: sideBarLoader.implicitHeight
 
-    implicitWidth: preferredSideBarWidth + separator.implicitWidth + contentAreaLoader.implicitWidth
-    implicitHeight: Math.max(preferredSideBarHeight, contentAreaLoader.implicitHeight, Math.min(initialSideBarHeight, Math.round(Screen.desktopAvailableHeight * 0.75)))
+    // Clean layout: shown above the content area, instead of the sidebar
+    property Component pageBarComponent: null
+    readonly property Item pageBar: pageBarLoader.item
+    readonly property bool clean: kickoff.cleanLayout && pageBarComponent !== null
+    readonly property real pageBarHeight: clean ? pageBarLoader.implicitHeight + Kirigami.Units.largeSpacing : 0
+    readonly property real pageBarBaseHeight: clean ? (pageBar?.baseHeight ?? 0) + Kirigami.Units.largeSpacing : 0
+    // page bar and content area together
+    readonly property alias contentPane: contentPane
+
+    implicitWidth: clean ? contentAreaLoader.implicitWidth + kickoff.pagePadding * 2
+        : preferredSideBarWidth + separator.implicitWidth + contentAreaLoader.implicitWidth
+    implicitHeight: clean ? pageBarBaseHeight + contentAreaLoader.implicitHeight : Math.max(preferredSideBarHeight, contentAreaLoader.implicitHeight, Math.min(initialSideBarHeight, Math.round(Screen.desktopAvailableHeight * 0.75)))
 
     Component.onCompleted: {
         // break binding so later category changes on first run don't change kickoff's size
@@ -49,6 +60,7 @@ FocusScope {
 
     TriangleMouseFilter {
         id: sideBarFilter
+        visible: !root.clean
         active: Plasmoid.configuration.switchCategoryOnHover
         anchors {
             top: parent.top
@@ -56,7 +68,7 @@ FocusScope {
             bottom: parent.bottom
         }
         LayoutMirroring.enabled: kickoff.sideBarOnRight
-        implicitWidth: root.preferredSideBarWidth
+        implicitWidth: root.clean ? 0 : root.preferredSideBarWidth
         implicitHeight: root.preferredSideBarHeight
         edge: kickoff.sideBarOnRight ? Qt.LeftEdge : Qt.RightEdge
         blockFirstEnter: true
@@ -94,6 +106,7 @@ FocusScope {
     }
     KSvg.SvgItem {
         id: separator
+        visible: !root.clean
         anchors {
             top: parent.top
             left: sideBarFilter.right
@@ -105,41 +118,74 @@ FocusScope {
         elementId: "vertical-line"
         svg: KickoffSingleton.lineSvg
     }
-    Loader {
-        id: contentAreaLoader
+    FocusScope {
+        id: contentPane
         focus: true
         anchors {
             top: parent.top
-            left: separator.right
+            left: root.clean ? parent.left : separator.right
             right: parent.right
             bottom: parent.bottom
         }
         LayoutMirroring.enabled: kickoff.sideBarOnRight
-        // When positioned after the sidebar, Tab should go to the start of the footer focus chain
-        Keys.onTabPressed: event => {
-            (kickoff.paneSwap ? sideBarLoader : kickoff.footer.nextItemInFocusChain())
-                .forceActiveFocus(Qt.TabFocusReason)
-        }
-        Keys.onBacktabPressed: event => {
-            (kickoff.paneSwap ? kickoff.header.avatar : sideBarLoader)
-                .forceActiveFocus(Qt.BacktabFocusReason)
-        }
-        Keys.onLeftPressed: event => {
-            if (!kickoff.sideBarOnRight) {
-                sideBarLoader.forceActiveFocus();
+
+        Loader {
+            id: pageBarLoader
+            active: root.clean
+            visible: active
+            sourceComponent: root.pageBarComponent
+            anchors {
+                top: parent.top
+                left: parent.left
+                right: parent.right
+                // in line with the icons rather than with the edge of their cells
+                leftMargin: kickoff.pagePadding + Kirigami.Units.gridUnit
+                rightMargin: kickoff.pagePadding + Kirigami.Units.gridUnit
+            }
+            Keys.onTabPressed: event => {
+                contentAreaLoader.forceActiveFocus(Qt.TabFocusReason)
+            }
+            Keys.onBacktabPressed: event => {
+                kickoff.searchField.forceActiveFocus(Qt.BacktabFocusReason)
             }
         }
-        Keys.onRightPressed: event => {
-            if (kickoff.sideBarOnRight) {
-                sideBarLoader.forceActiveFocus();
+
+        Loader {
+            id: contentAreaLoader
+            focus: true
+            anchors {
+                fill: parent
+                topMargin: root.pageBarHeight
+                leftMargin: root.clean ? kickoff.pagePadding : 0
+                rightMargin: root.clean ? kickoff.pagePadding : 0
             }
-        }
-        Keys.onUpPressed: event => {
-            kickoff.searchField.forceActiveFocus(Qt.BacktabFocusReason);
-        }
-        Keys.onDownPressed: event => {
-            (kickoff.paneSwap ? kickoff.footer.tabBar : kickoff.footer.leaveButtons.nextItemInFocusChain())
-                .forceActiveFocus(Qt.TabFocusReason)
+            LayoutMirroring.enabled: kickoff.sideBarOnRight
+            // When positioned after the sidebar, Tab should go to the start of the footer focus chain
+            Keys.onTabPressed: event => {
+                (kickoff.paneSwap ? sideBarLoader : kickoff.footer.nextItemInFocusChain())
+                    .forceActiveFocus(Qt.TabFocusReason)
+            }
+            Keys.onBacktabPressed: event => {
+                (root.clean ? pageBarLoader : kickoff.paneSwap ? kickoff.header.avatar : sideBarLoader)
+                    .forceActiveFocus(Qt.BacktabFocusReason)
+            }
+            Keys.onLeftPressed: event => {
+                if (!kickoff.sideBarOnRight && !root.clean) {
+                    sideBarLoader.forceActiveFocus();
+                }
+            }
+            Keys.onRightPressed: event => {
+                if (kickoff.sideBarOnRight && !root.clean) {
+                    sideBarLoader.forceActiveFocus();
+                }
+            }
+            Keys.onUpPressed: event => {
+                (root.clean ? pageBarLoader : kickoff.searchField).forceActiveFocus(Qt.BacktabFocusReason);
+            }
+            Keys.onDownPressed: event => {
+                (kickoff.paneSwap ? kickoff.footer.tabBar : kickoff.footer.leaveButtons.nextItemInFocusChain())
+                    .forceActiveFocus(Qt.TabFocusReason)
+            }
         }
     }
 }

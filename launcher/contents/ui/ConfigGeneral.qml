@@ -39,6 +39,7 @@ KCM.SimpleKCM {
     property alias cfg_compactMode: compactModeCheckbox.checked
     property alias cfg_highlightNewlyInstalledApps: highlightNewlyInstalledAppsCheckbox.checked
     property alias cfg_switchCategoryOnHover: switchCategoryOnHoverCheckbox.checked
+    property bool cfg_cleanLayout: Plasmoid.configuration.cleanLayout
     property alias cfg_taskStyleButton: taskStyleButtonCheckbox.checked
     property alias cfg_centerPopup: centerPopupCheckbox.checked
     property alias cfg_floatingPopup: floatingPopupCheckbox.checked
@@ -148,6 +149,24 @@ KCM.SimpleKCM {
             text: i18nc("@info", "A text label cannot be set when the Panel is vertical.")
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
+        }
+
+        Item {
+            Kirigami.FormData.isSection: true
+        }
+
+        QQC2.RadioButton {
+            id: cleanLayoutButton
+            Kirigami.FormData.label: i18nc("@title:group prefix for radio button group", "Layout:")
+            text: i18nc("@option:radio launcher layout", "Clean")
+            checked: root.cfg_cleanLayout
+            onToggled: root.cfg_cleanLayout = checked
+        }
+
+        QQC2.RadioButton {
+            text: i18nc("@option:radio launcher layout", "Classic, with a sidebar")
+            checked: !root.cfg_cleanLayout
+            onToggled: root.cfg_cleanLayout = !checked
         }
 
         Item {
