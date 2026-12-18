@@ -48,6 +48,17 @@ EmptyPage {
             value: footer
             restoreMode: Binding.RestoreBinding
         }
+        // Clean layout: with a folder open this part is blurred too; a click on it closes the folder
+        MouseArea {
+            parent: footer // the whole bar, padding included
+            anchors.fill: parent
+            z: 1000
+            visible: kickoff.cleanLayout && (kickoff.folderOverlay?.isOpen ?? false)
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            onClicked: kickoff.folderOverlay.close()
+            onWheel: wheel => wheel.accepted = true
+        }
         // Eat down events to prevent them from reaching the contentArea or searchField
         Keys.onDownPressed: event => {}
     }

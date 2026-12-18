@@ -346,6 +346,8 @@ BasePage {
         height: root.contentPane.height
         z: 50
         blurSource: root.contentPane
+        // Clean layout: blur the search field and the bottom bar as well, so there is no edge
+        edgeSources: root.clean && kickoff.header && kickoff.footer ? [kickoff.header, kickoff.footer] : []
         Component.onCompleted: kickoff.folderOverlay = folderOverlay
     }
 

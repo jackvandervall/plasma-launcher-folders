@@ -86,6 +86,17 @@ EmptyPage {
             value: header
             restoreMode: Binding.RestoreBinding
         }
+        // Clean layout: with a folder open this part is blurred too; a click on it closes the folder
+        MouseArea {
+            parent: header // the whole bar, padding included
+            anchors.fill: parent
+            z: 1000
+            visible: kickoff.cleanLayout && (kickoff.folderOverlay?.isOpen ?? false)
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            onClicked: kickoff.folderOverlay.close()
+            onWheel: wheel => wheel.accepted = true
+        }
     }
 
     contentItem: VerticalStackView {

@@ -21,6 +21,8 @@ FocusScope {
 
     // Item drawn blurred behind the overlay; must have the overlay's geometry and not contain it
     property Item blurSource: null
+    // Items outside the overlay (above and below it) that are blurred along, in place
+    property list<Item> edgeSources
 
     property string folderId: ""          // stays set while the close animation runs
     property bool opened: false
@@ -125,17 +127,54 @@ FocusScope {
     }
 
     // ---- Blurred, dimmed background -------------------------------------
-    MultiEffect {
-        anchors.fill: parent
-        visible: overlay.visible && !!overlay.blurSource
-        // clean layout: fade the blurred apps instead of dimming, which would show a hard edge
-        opacity: kickoff.cleanLayout ? 1 - 0.5 * overlay.progress : 1
-        source: ShaderEffectSource {
-            sourceItem: overlay.blurSource
-            live: overlay.visible
-            // hide the sharp original so only the blurred copy shows
-            hideSource: overlay.visible
+    // Everything behind the folder, put together and blurred as one picture, so there is no
+    // seam where the search bar or bottom bar meets the apps. In the classic layout that is the
+    // app area alone; in the clean one, the whole launcher.
+    readonly property Item blurFrame: edgeSources.length > 0 ? kickoff.fullRepresentationItem : blurSource
+    readonly property var blurParts: blurSource ? [blurSource].concat(Array.from(edgeSources)) : []
+
+    Item {
+        id: scene
+        // where the frame is, in overlay coordinates (looked up again while animating or resizing)
+        readonly property point at: {
+            void overlay.progress; void overlay.width; void overlay.height
+            return overlay.blurFrame ? overlay.blurFrame.mapToItem(overlay, 0, 0) : Qt.point(0, 0)
         }
+        x: at.x
+        y: at.y
+        width: overlay.blurFrame?.width ?? 0
+        height: overlay.blurFrame?.height ?? 0
+        visible: false
+        layer.enabled: overlay.visible && !!overlay.blurFrame
+
+        Repeater {
+            model: overlay.blurParts
+            delegate: ShaderEffectSource {
+                required property Item modelData
+                readonly property point at: {
+                    void overlay.progress; void scene.width; void scene.height
+                    return modelData.mapToItem(overlay.blurFrame, 0, 0)
+                }
+                x: at.x
+                y: at.y
+                width: modelData.width
+                height: modelData.height
+                sourceItem: modelData
+                live: overlay.visible
+                hideSource: overlay.visible
+            }
+        }
+    }
+
+    MultiEffect {
+        x: scene.x
+        y: scene.y
+        width: scene.width
+        height: scene.height
+        visible: overlay.visible && !!overlay.blurFrame
+        // Clean layout: fade the background a little instead of dimming it
+        opacity: kickoff.cleanLayout ? 1 - 0.5 * overlay.progress : 1
+        source: scene
         autoPaddingEnabled: false
         blurEnabled: true
         blur: overlay.progress
