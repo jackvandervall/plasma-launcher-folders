@@ -15,12 +15,15 @@ search at the top, your favourites below it, and iPhone-style folders to keep th
 
 ## Key Features
 
-* **Clean layout:** Search, your Favourites, and one tab for all apps with the categories above them. No recommendations.
+* **Clean layout:** Search on top, then **Favourites | All**: your favourites, or every app with the categories above them. No recommendations.
 * **Folders:** Drag one favourite onto another to make a folder. Click it to open, click its name to rename it.
+* **Tidy up in bulk:** Select several apps and folders with Ctrl+click or a box, then drag them into a folder or
+  right-click for more.
 * **Typing always searches:** The search field keeps the focus, and the launcher always opens on Favourites.
 * **One power button:** Sleep, Restart, Shut Down and Log Out in one menu, with Lock beside it.
 * **Fits your panel:** The button looks like your other app icons, and the launcher opens centred above the panel.
 * **Resizable:** Drag the edge; the grid follows.
+* **Help built in:** The **?** next to the titles lists every shortcut.
 * **Classic layout:** Prefer the sidebar? Right-click the button → **Configure** → **Layout** → **Classic**.
 
 ## Shortcuts
@@ -60,6 +63,12 @@ cd plasma-launcher-folders
 ```
 
 Everything installs in your home folder; no root needed. `panel-line` needs Python 3.
+
+To update later:
+
+```bash
+git pull && ./install.sh launcher
+```
 
 To go back:
 
