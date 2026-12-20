@@ -17,18 +17,20 @@ search at the top, your favourites below it, and iPhone-style folders to keep th
 
 * **Clean layout:** Search on top, then **Favourites | All**: your favourites, or every app with the categories above them. No recommendations.
 * **Folders:** Drag one favourite onto another to make a folder. Click it to open, click its name to rename it.
+* **Places:** Pin folders in a row below your apps; click one to open it in Dolphin. Right-click empty space in
+  Favourites → **Add Folder to Places…**, or drag a folder from Dolphin over the launcher button and into it.
 * **Tidy up in bulk:** Select several apps and folders with Ctrl+click or a box, then drag them into a folder or
   right-click for more.
 * **Typing always searches:** The search field keeps the focus, and the launcher always opens on Favourites.
-* **One power button:** Sleep, Restart, Shut Down and Log Out in one menu, with Lock beside it.
+* **Calm bottom bar:** Your name opens Switch User and Log Out; Lock and Power (Sleep, Restart, Shut Down) sit on the right.
 * **Fits your panel:** The button looks like your other app icons, and the launcher opens centred above the panel.
-* **Resizable:** Drag the edge; the grid follows.
-* **Help built in:** The **?** next to the titles lists every shortcut.
-* **Classic layout:** Prefer the sidebar? Right-click the button → **Configure** → **Layout** → **Classic**.
+* **Resizable:** Drag the left or right edge and the launcher grows on both sides, staying centred.
+* **One menu for the rest:** **⋯** next to the titles has the keyboard shortcuts, the sidebar and the settings.
+* **Classic layout:** Prefer the categories in a sidebar on the left, like the stock launcher? **⋯** → **Show Sidebar**.
 
 ## Shortcuts
 
-Click **?** next to the titles (or press F1) to see these in the launcher.
+In the launcher: **⋯** next to the titles → **Shortcuts**, or press F1.
 
 | Shortcut | What it does |
 |---|---|
@@ -38,6 +40,7 @@ Click **?** next to the titles (or press F1) to see these in the launcher.
 | **Right-click** a selection, or let go of it elsewhere | New folder, add to folder, take out, or remove from Favourites |
 | **Delete** | Remove the selected apps from Favourites (asks first when folders are selected) |
 | **Ctrl+A** / **Esc** | Select all / clear the selection |
+| **Right-click** empty space | Add a folder to Places |
 | **Ctrl+scroll** | Make an open folder 3 × 3, 4 × 4 or 5 × 5 |
 
 ## How It Works

@@ -76,6 +76,11 @@ Item {
             }
 
             onClicked: {
+                // The launcher's own ⋯ menu
+                if (String(modelData.actionId ?? "").startsWith("_launcher_")) {
+                    root.plasmoid.launcherAction(modelData.actionId)
+                    return
+                }
                 // Favourite folders
                 if (String(modelData.actionId ?? "").startsWith("_folder_")) {
                     root.plasmoid.folders.handleAction(modelData.actionId, modelData.actionArgument)

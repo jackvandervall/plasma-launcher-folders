@@ -25,6 +25,13 @@ AbstractKickoffItemDelegate {
     topPadding: Kirigami.Units.smallSpacing * 2
     bottomPadding: Kirigami.Units.smallSpacing * 2
 
+    // Hover and selection tiles sit a little inside the cell, so neighbours don't touch.
+    // Every tile keeps the same size (room for two label lines), so rows stay even.
+    topInset: Kirigami.Units.smallSpacing
+    bottomInset: Kirigami.Units.smallSpacing
+    leftInset: Kirigami.Units.smallSpacing
+    rightInset: Kirigami.Units.smallSpacing
+
     icon.width: Kirigami.Units.iconSizes.large
     icon.height: Kirigami.Units.iconSizes.large
 

@@ -252,4 +252,46 @@ EmptyPage {
     Component.onCompleted: {
         rootModel.refresh();
     }
+
+    // Centred launcher: drag the left or right edge and it grows or shrinks on both sides at
+    // once. The launcher sets its own width (twice what the pointer moved) and Plasma keeps it
+    // centred above the panel while doing so.
+    component SymmetricResizer : MouseArea {
+        id: resizer
+        required property int side // -1 left edge, 1 right edge
+        // just inside Plasma's own resize edge, which takes the outermost pixels of the window
+        parent: root
+        z: 1000
+        width: Kirigami.Units.smallSpacing * 2
+        y: 0
+        height: root.height
+        visible: kickoff.cleanLayout && kickoff.canAdjustPopup && Plasmoid.configuration.centerPopup
+        hoverEnabled: true
+        cursorShape: Qt.SizeHorCursor
+        preventStealing: true
+        property real startX: 0
+        property real startWidth: 0
+        onPressed: mouse => {
+            startX = mapToGlobal(mouse.x, 0).x
+            startWidth = kickoff.popupWindow.width
+        }
+        onPositionChanged: mouse => {
+            if (!pressed) {
+                return
+            }
+            const w = kickoff.popupWindow
+            const dx = mapToGlobal(mouse.x, 0).x - startX
+            const screenWidth = w.screen ? w.screen.geometry.width : Screen.width
+            const wanted = startWidth + 2 * side * dx
+            w.width = Math.round(Math.max(w.minimumWidth, Math.min(screenWidth - Kirigami.Units.gridUnit * 2, wanted)))
+        }
+    }
+    SymmetricResizer {
+        side: -1
+        x: Kirigami.Units.smallSpacing
+    }
+    SymmetricResizer {
+        side: 1
+        x: root.width - width - Kirigami.Units.smallSpacing
+    }
 }

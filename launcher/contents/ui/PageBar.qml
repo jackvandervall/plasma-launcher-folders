@@ -121,15 +121,17 @@ FocusScope {
             PC3.ToolButton {
                 id: helpButton
                 Layout.rightMargin: -Kirigami.Units.smallSpacing
-                icon.name: "help-contextual-symbolic"
+                icon.name: "view-more-horizontal-symbolic"
                 display: PC3.AbstractButton.IconOnly
-                text: i18nc("@action:button", "Shortcuts")
+                text: i18nc("@action:button", "More")
                 focusPolicy: Qt.TabFocus
-                checked: help.visible
-                opacity: hovered || help.visible || visualFocus ? 1 : 0.6
-                onClicked: help.visible ? help.close() : help.open()
-                PC3.ToolTip.text: text + " (F1)"
-                PC3.ToolTip.visible: hovered && !help.visible
+                checked: help.visible || (ActionMenu.menu.status === 1 && ActionMenu.menu.visualParent === helpButton)
+                opacity: hovered || checked || visualFocus ? 1 : 0.6
+                onClicked: help.visible ? help.close() : kickoff.openLauncherMenu(helpButton)
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+                PC3.ToolTip.text: i18nc("@info:tooltip", "Shortcuts and settings")
+                PC3.ToolTip.visible: hovered && !checked
                 PC3.ToolTip.delay: 500
             }
         }
@@ -156,6 +158,11 @@ FocusScope {
                 }
             }
         }
+    }
+
+    Connections {
+        target: kickoff
+        function onShortcutsRequested() { help.open() }
     }
 
     Shortcut {
@@ -201,6 +208,7 @@ FocusScope {
                     [i18nc("@info shortcut", "Right-click a selection"), i18nc("@info", "More actions")],
                     [i18nc("@info shortcut", "Delete"), i18nc("@info", "Remove from Favourites")],
                     [i18nc("@info shortcut", "Ctrl+A"), i18nc("@info", "Select all")],
+                    [i18nc("@info shortcut", "Right-click empty space"), i18nc("@info", "Add a folder to Places")],
                     [i18nc("@info shortcut", "Ctrl+scroll"), i18nc("@info", "Folder size, in an open folder")],
                     [i18nc("@info shortcut", "Esc"), i18nc("@info", "Clear, go back, close")])
                 // shortcut and meaning, side by side

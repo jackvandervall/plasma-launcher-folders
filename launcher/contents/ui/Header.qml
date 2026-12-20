@@ -354,7 +354,8 @@ PlasmaExtras.PlasmoidHeading {
                         (kickoff.sideBarOnRight ? searchField : pinButton).forceActiveFocus(
                             Application.layoutDirection == Qt.RightToLeft ? Qt.BacktabFocusReason : Qt.TabFocusReason)
                     }
-                    onClicked: plasmoid.internalAction("configure").trigger()
+                    // the same menu as ⋯ in the clean layout: settings, and the way back to it
+                    onClicked: kickoff.openLauncherMenu(configureButton)
                 }
                 PC3.ToolButton {
                     id: pinButton
@@ -370,7 +371,7 @@ PlasmaExtras.PlasmoidHeading {
                     Binding {
                         target: kickoff
                         property: "hideOnWindowDeactivate"
-                        value: root.clean || !Plasmoid.configuration.pin
+                        value: (root.clean || !Plasmoid.configuration.pin) && !kickoff.openedByDrag
                         // there should be no other bindings, so don't waste resources
                         restoreMode: Binding.RestoreNone
                     }

@@ -76,7 +76,9 @@ T.ItemDelegate {
     property int separatorHeight: KickoffSingleton.lineSvg.horLineHeight + (2 * Kirigami.Units.smallSpacing)
     property int itemHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset, implicitContentHeight + topPadding + bottomPadding)
 
-    readonly property bool dragEnabled: enabled && !isCategoryListItem
+    // a link to a folder or file in the Places row: it can't go into an app folder
+    readonly property bool isPlace: favoriteAppId.startsWith("file:")
+    readonly property bool dragEnabled: enabled && !isCategoryListItem && !isPlace
         && Plasmoid.immutability !== PlasmaCore.Types.SystemImmutable
 
     readonly property alias mouseArea: mouseArea
@@ -152,7 +154,7 @@ T.ItemDelegate {
         // Favourite folders: "Add/Move to Folder", "Remove from Folder"
         const appId = model.favoriteId ? String(model.favoriteId) : "";
         const favModel = kickoff.rootModel.favoritesModel;
-        if (appId && kickoff.folders && (favModel.isFavorite(appId) || appId.endsWith(".desktop"))) {
+        if (appId && !appId.startsWith("file:") && kickoff.folders && (favModel.isFavorite(appId) || appId.endsWith(".desktop"))) {
             const folderActions = kickoff.folders.actionsFor(appId);
             if (folderActions.length > 0) {
                 actions = (actions && actions.length > 0)
@@ -225,14 +227,19 @@ T.ItemDelegate {
         }
         if (event.key === Qt.Key_A && event.modifiers & Qt.ControlModifier) {
             // every app here, and in Favourites every folder too
-            const m = root.view.model
+            // (at the top level that is all of Favourites: apps, folders and Places)
+            const top = root.view.model.folderId === ""
+            const m = top ? root.view.model.favoritesModel : root.view.model
+            const idRole = top ? root.view.model.favoriteIdRole : m.favoriteIdRole
             const ids = []
             const folderIds = []
             for (let row = 0; row < m.count; row++) {
-                const id = String(m.data(m.index(row, 0), m.favoriteIdRole) ?? "")
-                const folderId = m.folderId === "" ? kickoff.folders.folderOf(id) : ""
+                const id = String(m.data(m.index(row, 0), idRole) ?? "")
+                const folderId = top ? kickoff.folders.folderOf(id) : ""
                 if (folderId !== "") {
-                    folderIds.push(folderId)
+                    if (!folderIds.includes(folderId)) {
+                        folderIds.push(folderId)
+                    }
                 } else if (id) {
                     ids.push(id)
                 }

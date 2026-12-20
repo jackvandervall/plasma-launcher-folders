@@ -17,6 +17,15 @@ KItemModels.KSortFilterProxyModel {
     id: proxy
 
     property string folderId: ""
+    // Places: favourites that are links to folders or files (file:// URLs). The grid shows them in
+    // their own row below the apps: there, hidePlaces is set on the apps and placesOnly on the row.
+    property bool hidePlaces: false
+    property bool placesOnly: false
+    function isPlace(id): bool {
+        return String(id ?? "").startsWith("file:");
+    }
+    onHidePlacesChanged: invalidateFilter()
+    onPlacesOnlyChanged: invalidateFilter()
     readonly property bool isFavoritesProxy: true
     readonly property var favoritesModel: sourceModel
     readonly property var folderList: kickoff.folders.list
@@ -68,6 +77,12 @@ KItemModels.KSortFilterProxyModel {
 
     filterRowCallback: (sourceRow, sourceParent) => {
         const appId = proxy.idAt(sourceRow, sourceParent);
+        if (proxy.placesOnly) {
+            return proxy.isPlace(appId);
+        }
+        if (proxy.hidePlaces && proxy.isPlace(appId)) {
+            return false;
+        }
         const folderId = kickoff.folders.folderOf(appId);
         if (proxy.folderId !== "") {
             return folderId === proxy.folderId;
@@ -148,6 +163,13 @@ KItemModels.KSortFilterProxyModel {
 
     // Files/apps dropped in from outside the launcher
     function addFavoriteTo(appId, activity, targetIndex) {
+        // a dropped folder or file goes to Places, never into an app folder
+        if (isPlace(appId) && (hidePlaces || folderId !== "")) {
+            if (!sourceModel.isFavorite(String(appId))) {
+                sourceModel.addFavoriteTo(appId, activity);
+            }
+            return;
+        }
         if (targetIndex === undefined || targetIndex < 0 || targetIndex >= count) {
             sourceModel.addFavoriteTo(appId, activity);
         } else {

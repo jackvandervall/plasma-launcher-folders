@@ -45,6 +45,7 @@ DropArea {
         }
     }
     onDropped: drag => {
+        Qt.callLater(kickoff.externalDropDone)
         if ((drag.source !== kickoff.dragSource || kickoff.dragSource.sourceItem === null) && drag.hasUrls) {
             const pos = mapToItem(view.contentItem, drag.x, drag.y)
             let targetIndex = view.indexAt(pos.x, pos.y)
@@ -61,8 +62,10 @@ DropArea {
     }
     onEntered: {
         root.dragMoves = []
+        kickoff.externalDragInside = true
     }
     onExited: {
+        kickoff.externalDragInside = false
         while (root.dragMoves.length > 0) {
             const [start, end] = root.dragMoves.pop()
             view.model.moveRow(end, start)

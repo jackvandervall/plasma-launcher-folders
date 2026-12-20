@@ -20,6 +20,7 @@ import org.kde.ksvg as KSvg
 import org.kde.plasma.components as PC3
 import org.kde.plasma.private.kicker as Kicker
 import org.kde.kirigami as Kirigami
+import QtQuick.Dialogs as Dialogs
 
 import "code/tools.js" as Tools
 
@@ -194,8 +195,13 @@ PlasmoidItem {
     // "2 apps, 1 folder"
     function selectionTitle(): string {
         const parts = []
-        if (selectedApps.length > 0) {
-            parts.push(i18np("1 app", "%1 apps", selectedApps.length))
+        const places = selectedApps.filter(a => a.startsWith("file:")).length
+        const apps = selectedApps.length - places
+        if (apps > 0) {
+            parts.push(i18np("1 app", "%1 apps", apps))
+        }
+        if (places > 0) {
+            parts.push(i18np("1 place", "%1 places", places))
         }
         if (selectedFolders.length > 0) {
             parts.push(i18np("1 folder", "%1 folders", selectedFolders.length))
@@ -215,7 +221,80 @@ PlasmoidItem {
             clearSelection()
         }
     }
-    onExpandedChanged: if (!kickoff.expanded) { clearSelection() }
+    onExpandedChanged: if (!kickoff.expanded) { clearSelection(); openedByDrag = false }
+
+    // Opened by dragging something from another app over the button: that app keeps the focus, so
+    // the launcher would close as soon as the drag leaves the button. Stay open while the drag is
+    // over the button or the launcher; close a moment after it goes elsewhere or is dropped elsewhere.
+    property bool openedByDrag: false
+    property bool externalDragInside: false
+    property bool dragOverButton: false
+    Timer {
+        id: dragStayTimer
+        interval: 1200
+        repeat: true
+        running: kickoff.openedByDrag
+        property int away: 0
+        onRunningChanged: away = 0
+        onTriggered: {
+            if (kickoff.externalDragInside || kickoff.dragOverButton) {
+                away = 0
+            } else if (++away >= 2) {
+                kickoff.openedByDrag = false
+                kickoff.expanded = false
+            }
+        }
+    }
+    // after a drop in the launcher: stay open to show the result, then behave normally
+    function externalDropDone(): void {
+        externalDragInside = false
+        openedByDrag = false
+    }
+
+    // The ⋯ menu (and in the classic layout, the configure button): shortcuts, the sidebar, settings
+    signal shortcutsRequested()
+    // the height of the search field: the bottom bar's avatar and buttons match it
+    readonly property real cleanBarHeight: searchField?.height || Kirigami.Units.gridUnit * 2
+    function openLauncherMenu(button: Item): void {
+        const actions = []
+        if (cleanLayout) {
+            actions.push({ text: i18nc("@action:inmenu", "Shortcuts"), icon: "input-keyboard", actionId: "_launcher_shortcuts" })
+        }
+        actions.push(
+            { text: i18nc("@action:inmenu the classic layout, with categories on the left", "Show Sidebar"), icon: "sidebar-expand-left",
+              checkable: true, checked: !cleanLayout, actionId: "_launcher_sidebar" },
+            { type: "separator" },
+            { text: i18nc("@action:inmenu", "Configure…"), icon: "configure", actionId: "_launcher_configure" },
+        )
+        ActionMenu.plasmoid = kickoff
+        ActionMenu.menu.visualParent = button
+        ActionMenu.actionList = actions
+        ActionMenu.menu.openRelative()
+    }
+    function launcherAction(actionId: string): void {
+        if (actionId === "_launcher_shortcuts") {
+            shortcutsRequested()
+        } else if (actionId === "_launcher_sidebar") {
+            Plasmoid.configuration.cleanLayout = !Plasmoid.configuration.cleanLayout
+        } else if (actionId === "_launcher_configure") {
+            Plasmoid.internalAction("configure").trigger()
+        }
+    }
+
+    // Pick a folder to pin in Places (right-click on empty space in Favourites)
+    function pickPlace(): void {
+        placeDialog.open()
+    }
+    Dialogs.FolderDialog {
+        id: placeDialog
+        title: i18nc("@title:window", "Add a Folder to Places")
+        onAccepted: {
+            const u = String(selectedFolder)
+            if (u.startsWith("file:") && !kickoff.rootModel.favoritesModel.isFavorite(u)) {
+                kickoff.rootModel.favoritesModel.addFavorite(u)
+            }
+        }
+    }
 
     readonly property FolderStore folders: FolderStore {
         favoritesModel: kickoff.rootModel.favoritesModel
@@ -296,6 +375,37 @@ PlasmoidItem {
         value: kickoff.panelItem // centred over the panel instead of over the button
         when: kickoff.canAdjustPopup && kickoff.panelItem !== null && Plasmoid.configuration.centerPopup
     }
+    // Plasma's own resize edge (just outside the launcher) is handled by KWin, which keeps the other
+    // edge in place and doesn't centre the launcher afterwards. While it is open, check now and then
+    // whether it is still centred above the panel and if not, hand the popup its anchor again: KWin
+    // ignores that during the drag and applies it once you let go.
+    Timer {
+        id: recenterTimer
+        interval: 500
+        repeat: true
+        running: kickoff.expanded && kickoff.canAdjustPopup && kickoff.panelItem !== null && Plasmoid.configuration.centerPopup
+        property string lastTry: ""
+        property int tries: 0
+        onTriggered: {
+            const w = kickoff.popupWindow
+            const panel = kickoff.panelItem
+            const panelWindow = panel.Window.window
+            if (!w || !panelWindow) {
+                return
+            }
+            const panelCentre = panelWindow.x + panel.mapToItem(null, panel.width / 2, 0).x
+            const offBy = Math.abs(w.x + w.width / 2 - panelCentre)
+            const geometry = w.x + "," + w.width
+            // a few tries per size and place, then leave it (e.g. it's held in by the screen edge)
+            tries = geometry === lastTry ? tries + 1 : 0
+            lastTry = geometry
+            if (offBy > 2 && tries < 3) {
+                w.visualParent = kickoff.compactRepresentationItem
+                w.visualParent = panel
+            }
+        }
+    }
+
     Binding {
         target: kickoff.compactApplet?.expandedFeedback ?? null
         property: "visible"
@@ -438,14 +548,29 @@ PlasmoidItem {
                     expandOnDragTimer.start()
                 }
             }
+            onContainsDragChanged: kickoff.dragOverButton = containsDrag
             onExited: expandOnDragTimer.stop()
+            // a folder (or file) dropped on the button becomes a shortcut in Places
+            onDropped: drop => {
+                expandOnDragTimer.stop()
+                for (const url of drop.urls ?? []) {
+                    const u = String(url)
+                    if (u.startsWith("file:") && !kickoff.rootModel.favoritesModel.isFavorite(u)) {
+                        kickoff.rootModel.favoritesModel.addFavorite(u)
+                    }
+                }
+                drop.accept(Qt.CopyAction)
+            }
         }
 
         Timer {
             id: expandOnDragTimer
             // this is an interaction and not an animation, so we want it as a constant
             interval: 250
-            onTriggered: kickoff.expanded = true
+            onTriggered: {
+                kickoff.openedByDrag = true
+                kickoff.expanded = true
+            }
         }
 
         KSvg.FrameSvgItem {

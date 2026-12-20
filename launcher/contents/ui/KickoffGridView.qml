@@ -28,6 +28,8 @@ EmptyPage {
     property alias flickableToScroll: wheelHandler.target
     property alias view: view
     property bool zoomEnabled: false
+    // space between a title and the icons below it, as under the Favourites title
+    property real placesTitleGap: Kirigami.Units.largeSpacing * 2 + Kirigami.Units.smallSpacing / 2
     signal zoomRequested(int step)
 
     clip: view.height < view.contentHeight
@@ -160,6 +162,63 @@ EmptyPage {
         move: normalTransition
         moveDisplaced: normalTransition
 
+        // Favourites: links to folders (and files) in their own row below the apps.
+        // Drop a folder from Dolphin on the launcher to add one; it opens in Dolphin.
+        footer: Loader {
+            active: view.model?.isFavoritesProxy === true && view.model.hidePlaces === true
+            width: view.width - view.leftMargin - view.rightMargin
+            // only as tall as the row really is, or the apps get a scroll bar they don't need
+            height: item && item.grid.count > 0 ? item.implicitHeight : 0
+            sourceComponent: Column {
+                readonly property alias grid: placesGrid
+                visible: placesGrid.count > 0
+
+                // Same look as the Favourites title, dimmed like "All", and at the same left edge
+                Kirigami.Heading {
+                    id: placesTitle
+                    level: 4
+                    font.weight: Font.DemiBold
+                    text: i18nc("@title folder shortcuts in Favourites", "Places")
+                    textFormat: Text.PlainText
+                    opacity: 0.5
+                    // the page's left edge (where the titles start), in this row's coordinates
+                    x: {
+                        void view.width; void root.width; void root.x
+                        let page = root.parent
+                        while (page && page.pageBar === undefined) {
+                            page = page.parent
+                        }
+                        return parent && page?.pageBar ? parent.mapFromItem(page.pageBar, 0, 0).x : 0
+                    }
+                    topPadding: Kirigami.Units.gridUnit * 1.5
+                    bottomPadding: root.placesTitleGap
+                }
+                GridView {
+                    id: placesGrid
+                    // what the shared item delegate expects from its view
+                    readonly property bool transientHighlight: true
+                    property bool keyboardHighlight: false
+                    property bool movedWithKeyboard: false
+                    property bool movedWithWheel: false
+
+                    width: parent.width
+                    height: Math.ceil(count / Math.max(1, Math.floor(width / cellWidth))) * cellHeight
+                    interactive: false
+                    cellWidth: view.cellWidth
+                    cellHeight: view.cellHeight
+                    currentIndex: -1
+                    model: FavoritesProxy {
+                        sourceModel: kickoff.rootModel.favoritesModel
+                        placesOnly: true
+                    }
+                    delegate: KickoffGridDelegate {
+                        width: placesGrid.cellWidth
+                        Accessible.role: Accessible.Cell
+                    }
+                }
+            }
+        }
+
         // Favourites and open folders: drag across empty space to select apps and folders
         // in a box (Ctrl adds to the selection); a click on empty space clears it.
         // Lives in the content, under the items, so it only gets presses that miss them.
@@ -172,7 +231,7 @@ EmptyPage {
             y: -view.topMargin
             width: view.width
             height: Math.max(view.contentHeight + view.topMargin + view.bottomMargin, view.height)
-            acceptedButtons: Qt.LeftButton
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
             preventStealing: true
 
             property point start
@@ -183,6 +242,16 @@ EmptyPage {
                                                 Math.abs(mouseX - start.x), Math.abs(mouseY - start.y))
 
             onPressed: mouse => {
+                // right-click on empty space in Favourites: pin a folder
+                if (mouse.button === Qt.RightButton) {
+                    if (view.model.folderId === "") {
+                        ActionMenu.plasmoid = kickoff
+                        ActionMenu.menu.visualParent = selectionBox
+                        ActionMenu.actionList = [{ text: i18n("Add Folder to Places…"), icon: "folder-new", actionId: "_folder_add_place" }]
+                        ActionMenu.menu.open(mouse.x, mouse.y)
+                    }
+                    return
+                }
                 start = Qt.point(mouse.x, mouse.y)
                 dragging = false
                 const add = mouse.modifiers & Qt.ControlModifier
@@ -197,14 +266,23 @@ EmptyPage {
                 dragging = true
                 const apps = baseApps.slice()
                 const folderIds = baseFolders.slice()
+                // the apps, then the Places row below them
+                const items = []
                 for (let i = 0; i < view.count; i++) {
-                    const d = view.itemAtIndex(i)
+                    items.push(view.itemAtIndex(i))
+                }
+                const places = view.footerItem?.item?.grid ?? null
+                for (let i = 0; places && i < places.count; i++) {
+                    items.push(places.itemAtIndex(i))
+                }
+                for (const d of items) {
                     if (!d || !d.selectable) {
                         continue
                     }
                     // in this area's coordinates
-                    const hit = d.x + x < box.x + box.width && d.x + d.width + x > box.x
-                             && d.y + y < box.y + box.height && d.y + d.height + y > box.y
+                    const p = d.mapToItem(selectionBox, 0, 0)
+                    const hit = p.x < box.x + box.width && p.x + d.width > box.x
+                             && p.y < box.y + box.height && p.y + d.height > box.y
                     if (!hit) {
                         continue
                     }
@@ -217,6 +295,9 @@ EmptyPage {
                 kickoff.setSelection(apps, folderIds)
             }
             onReleased: mouse => {
+                if (mouse.button === Qt.RightButton) {
+                    return
+                }
                 if (!dragging && !(mouse.modifiers & Qt.ControlModifier)) {
                     kickoff.clearSelection()
                 }

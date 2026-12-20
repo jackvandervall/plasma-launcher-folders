@@ -223,6 +223,7 @@ BasePage {
                 focus: true
                 model: FavoritesProxy {
                     sourceModel: kickoff.rootModel.favoritesModel
+                    hidePlaces: true // shown in their own row below the apps
                 }
             }
         }

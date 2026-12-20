@@ -27,7 +27,8 @@ PlasmaExtras.PlasmoidHeading {
     readonly property bool clean: kickoff.cleanLayout
 
     contentWidth: clean ? 0 : tabBar.implicitWidth + spacing
-    contentHeight: leaveButtons.implicitHeight
+    // clean layout: the avatar and the buttons are as tall as the search field
+    contentHeight: clean ? kickoff.cleanBarHeight : leaveButtons.implicitHeight
 
     // We use an increased vertical padding to improve touch usability
     leftPadding: clean ? kickoff.pagePadding + Kirigami.Units.gridUnit : kickoff.backgroundMetrics.leftPadding
@@ -57,23 +58,79 @@ PlasmaExtras.PlasmoidHeading {
             KCoreAddons.KUser {
                 id: kuser
             }
-            KirigamiComponents.AvatarButton {
+            // Your picture and name: one button that opens the user menu
+            PC3.ToolButton {
+                id: userButton
                 height: parent.height
-                width: height
-                visible: KConfig.KAuthorized.authorizeControlModule("kcm_users")
-                text: i18nc("@action:button icon-only, for tooltip/Accessible", "Open user settings")
-                name: kuser.fullName
-                cache: false
-                source: kuser.faceIconUrl
-                onClicked: KCM.KCMLauncher.openSystemSettings("kcm_users")
+                // the picture fills the bar's height, like the buttons on the right
+                topPadding: 0
+                bottomPadding: 0
+                leftPadding: 0
+                rightPadding: Kirigami.Units.largeSpacing
+                text: kuser.fullName || kuser.loginName
+                focusPolicy: Qt.TabFocus
+                down: userMenu.status === PlasmaExtras.Menu.Open || pressed
+                Accessible.role: Accessible.ButtonMenu
+                contentItem: Row {
+                    spacing: Kirigami.Units.largeSpacing
+                    KirigamiComponents.Avatar {
+                        height: userButton.height - userButton.topPadding - userButton.bottomPadding
+                        width: height
+                        name: kuser.fullName
+                        cache: false
+                        source: kuser.faceIconUrl
+                    }
+                    PC3.Label {
+                        height: parent.height
+                        verticalAlignment: Text.AlignVCenter
+                        text: userButton.text
+                        textFormat: Text.PlainText
+                    }
+                }
+                function openMenu(): void {
+                    userMenu.visualParent = userButton
+                    userMenu.openRelative()
+                }
+                onPressed: openMenu()
+                Keys.onEnterPressed: openMenu()
+                Keys.onReturnPressed: openMenu()
                 Keys.onUpPressed: event => kickoff.contentArea.forceActiveFocus(Qt.BacktabFocusReason)
                 Keys.onRightPressed: event => leaveButtons.nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
             }
-            PC3.Label {
-                height: parent.height
-                verticalAlignment: Text.AlignVCenter
-                text: kuser.fullName || kuser.loginName
-                textFormat: Text.PlainText
+
+            PlasmaExtras.Menu {
+                id: userMenu
+                placement: PlasmaExtras.Menu.TopPosedLeftAlignedPopup
+                PlasmaExtras.MenuItem {
+                    text: i18nc("@action:inmenu", "Account Settings")
+                    icon: "system-users"
+                    visible: KConfig.KAuthorized.authorizeControlModule("kcm_users")
+                    onClicked: {
+                        KCM.KCMLauncher.openSystemSettings("kcm_users")
+                        kickoff.expanded = false
+                    }
+                }
+                PlasmaExtras.MenuItem {
+                    separator: true
+                }
+                PlasmaExtras.MenuItem {
+                    text: i18nc("@action:inmenu", "Switch User")
+                    icon: "system-switch-user"
+                    visible: leaveButtons.hasAction("switch-user")
+                    onClicked: {
+                        kickoff.expanded = false
+                        leaveButtons.triggerAction("switch-user")
+                    }
+                }
+                PlasmaExtras.MenuItem {
+                    text: i18nc("@action:inmenu", "Log Out")
+                    icon: "system-log-out"
+                    visible: leaveButtons.hasAction("logout")
+                    onClicked: {
+                        kickoff.expanded = false
+                        leaveButtons.triggerAction("logout")
+                    }
+                }
             }
         }
     }

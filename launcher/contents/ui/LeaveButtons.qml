@@ -85,6 +85,27 @@ RowLayout {
         }
     }
 
+    // Runs a session or power action by its id (lock-screen, logout, switch-user, ...).
+    // Returns false if this system doesn't offer it.
+    function hasAction(favoriteId: string): bool {
+        return rowOf(favoriteId) >= 0
+    }
+    function triggerAction(favoriteId: string): void {
+        const row = rowOf(favoriteId)
+        if (row >= 0) {
+            systemModel.trigger(row, "", null)
+        }
+    }
+    function rowOf(favoriteId: string): int {
+        const role = systemModel.KItemModels.KRoleNames.role("favoriteId")
+        for (let row = 0; row < systemModel.count; row++) {
+            if (String(systemModel.data(systemModel.index(row, 0), role)) === favoriteId) {
+                return row
+            }
+        }
+        return -1
+    }
+
     FilteredModel {
         id: filteredButtonsModel
         filterRowCallback: kickoff.cleanLayout
@@ -95,7 +116,8 @@ RowLayout {
     FilteredModel {
         id: filteredMenuItemsModel
         filterRowCallback: kickoff.cleanLayout
-            ? (sourceRow, sourceParent) => favoriteIdOfRow(sourceRow, sourceParent) !== "lock-screen"
+            // clean layout: Lock is a button, Switch User and Log Out are under your name
+            ? (sourceRow, sourceParent) => !["lock-screen", "logout", "switch-user"].includes(favoriteIdOfRow(sourceRow, sourceParent))
             : root.__layout.collapseActionButtons
             ? null /*i.e. keep all rows*/
             : (sourceRow, sourceParent) => !systemFavoritesContainsRow(sourceRow, sourceParent)
@@ -133,6 +155,9 @@ RowLayout {
                 icon.width: kickoff.cleanLayout ? Kirigami.Units.iconSizes.smallMedium : undefined
                 icon.height: kickoff.cleanLayout ? Kirigami.Units.iconSizes.smallMedium : undefined
                 focusPolicy: kickoff.cleanLayout ? Qt.TabFocus : Qt.StrongFocus
+                // clean layout: as tall as the search field, square
+                Layout.preferredWidth: kickoff.cleanLayout ? kickoff.cleanBarHeight : -1
+                Layout.preferredHeight: kickoff.cleanLayout ? kickoff.cleanBarHeight : -1
                 Layout.rightMargin: model.favoriteId === "switch-user" && root.__layout.allActionsArePrimary ? Kirigami.Units.gridUnit : undefined
 
                 PC3.ToolTip.text: text
@@ -176,10 +201,12 @@ RowLayout {
     component OverflowMenuButton : PC3.ToolButton {
         Accessible.role: Accessible.ButtonMenu
         focusPolicy: kickoff.cleanLayout ? Qt.TabFocus : Qt.StrongFocus
+        Layout.preferredWidth: kickoff.cleanLayout && display === PC3.AbstractButton.IconOnly ? kickoff.cleanBarHeight : -1
+        Layout.preferredHeight: kickoff.cleanLayout ? kickoff.cleanBarHeight : -1
         icon.width: Kirigami.Units.iconSizes.smallMedium
         icon.height: Kirigami.Units.iconSizes.smallMedium
         icon.name: kickoff.cleanLayout ? "system-shutdown-symbolic" : ["system-log-out", "system-shutdown", "view-more-symbolic", "view-more-symbolic"][Plasmoid.configuration.primaryActions]
-        text: kickoff.cleanLayout ? i18nc("@title:menu menubutton", "Session and Power") : [i18nc("@title:menu menubutton","Session"), i18nc("@title:menu menubutton", "Power"), i18nc("@title:menu menubutton", "More"), i18nc("@title:menu menubutton", "Session and Power")][Plasmoid.configuration.primaryActions]
+        text: kickoff.cleanLayout ? i18nc("@title:menu menubutton", "Power") : [i18nc("@title:menu menubutton","Session"), i18nc("@title:menu menubutton", "Power"), i18nc("@title:menu menubutton", "More"), i18nc("@title:menu menubutton", "Session and Power")][Plasmoid.configuration.primaryActions]
         // Make it look pressed while the menu is open
         down: contextMenu.status === PlasmaExtras.Menu.Open || pressed
         Keys.onTabPressed: event => {

@@ -65,7 +65,7 @@ QtObject {
     }
 
     function create(name, appIds) {
-        const ids = (appIds ?? []).filter(a => !!a);
+        const ids = (appIds ?? []).filter(a => !!a && !String(a).startsWith("file:"));
         if (ids.length === 0) {
             return "";
         }
@@ -104,7 +104,7 @@ QtObject {
 
     // Makes sure the app is a favourite, then moves it into the folder.
     function addApp(folderId, appId) {
-        if (!appId || !find(folderId)) {
+        if (!appId || String(appId).startsWith("file:") || !find(folderId)) {
             return;
         }
         if (favoritesModel && !favoritesModel.isFavorite(appId)) {
@@ -136,7 +136,7 @@ QtObject {
         if (!find(folderId)) {
             return;
         }
-        const ids = (appIds ?? []).filter(a => !!a);
+        const ids = (appIds ?? []).filter(a => !!a && !String(a).startsWith("file:"));
         for (const appId of ids) {
             if (favoritesModel && !favoritesModel.isFavorite(appId)) {
                 favoritesModel.addFavorite(appId);
@@ -287,9 +287,13 @@ QtObject {
         folderIds = folderIds ?? [];
         const actions = [
             { type: "title", text: title ?? i18np("1 app", "%1 apps", appIds.length) },
-            { text: i18n("New Folder"), icon: "folder-new", actionId: "_folder_new_many", actionArgument: { appIds } },
         ];
-        const sub = list.filter(f => !folderIds.includes(f.id))
+        // Places (folder links) never go into app folders
+        const hasApps = appIds.some(a => !String(a).startsWith("file:"));
+        if (hasApps) {
+            actions.push({ text: i18n("New Folder"), icon: "folder-new", actionId: "_folder_new_many", actionArgument: { appIds } });
+        }
+        const sub = !hasApps ? [] : list.filter(f => !folderIds.includes(f.id))
             .map(f => ({ text: f.name, icon: "folder", actionId: "_folder_move_many", actionArgument: { folderId: f.id, appIds } }));
         if (sub.length > 0) {
             actions.push({ text: i18n("Add to Folder"), icon: "folder", subActions: sub });
@@ -339,6 +343,8 @@ QtObject {
             removeApps(arg.appIds);
         } else if (actionId === "_folder_unfavorite_many") {
             unfavorite(arg.appIds);
+        } else if (actionId === "_folder_add_place") {
+            kickoff.pickPlace();
         } else if (actionId === "_folder_delete_many") {
             save(copy().filter(f => !arg.folderIds.includes(f.id)));
         }
