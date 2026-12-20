@@ -183,7 +183,8 @@ EmptyPage {
                     opacity: 0.5
                     // the page's left edge (where the titles start), in this row's coordinates
                     x: {
-                        void view.width; void root.width; void root.x
+                        // recalculate whenever the grid re-centres after a resize, not only when sizes change
+                        void view.width; void view.x; void view.contentX; void view.originX; void root.width; void root.x
                         let page = root.parent
                         while (page && page.pageBar === undefined) {
                             page = page.parent
