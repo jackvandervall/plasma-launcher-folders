@@ -217,12 +217,8 @@ FocusScope {
         font.weight: Font.Bold
         color: Kirigami.Theme.textColor
         selectByMouse: true
-        // plain title; click to edit it in place, a soft pill shows while editing
-        background: Rectangle {
-            radius: height / 2
-            color: Qt.alpha(Kirigami.Theme.textColor, nameField.activeFocus ? 0.12 : 0)
-            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
-        }
+        // plain title; click it and edit the text right where it is, no box around it
+        background: null
         HoverHandler {
             cursorShape: nameField.activeFocus ? Qt.IBeamCursor : Qt.ArrowCursor
         }
